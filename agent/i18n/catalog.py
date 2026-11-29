@@ -41,34 +41,17 @@ MESSAGES: dict[str, dict[str, str]] = {
         "_Gráfico no disponible (recursos no configurados)._",
         "_Grafico non disponibile (asset non configurati)._",
     ),
-    "diagram.user": msg(
-        "Usuário / Internet",
-        "User / Internet",
-        "Usuario / Internet",
-        "Utente / Internet",
-    ),
-    "diagram.calls": msg("chama", "calls", "llama", "chiama"),
     "diagram.kube": msg(
         "_Diagrama gerado a partir dos manifests YAML do namespace (KubeDiagrams)._",
         "_Diagram generated from the namespace YAML manifests (KubeDiagrams)._",
         "_Diagrama generado a partir de los manifiestos YAML del espacio de nombres (KubeDiagrams)._",
         "_Diagramma generato dai manifest YAML dello spazio dei nomi (KubeDiagrams)._",
     ),
-    "diagram.matplotlib": msg(
-        "_Diagrama simplificado gerado localmente (matplotlib). "
-        "Para diagrama completo de arquitetura, instale `kube-diagrams` e Graphviz `dot`._",
-        "_Simplified diagram generated locally (matplotlib). "
-        "For a full architecture diagram, install `kube-diagrams` and Graphviz `dot`._",
-        "_Diagrama simplificado generado en local (matplotlib). "
-        "Para un diagrama de arquitectura completo, instale `kube-diagrams` y Graphviz `dot`._",
-        "_Diagramma semplificato generato in locale (matplotlib). "
-        "Per un diagramma di architettura completo, installare `kube-diagrams` e Graphviz `dot`._",
-    ),
     "diagram.unavailable": msg(
-        "_Diagrama indisponível (assets não configurados)._",
-        "_Diagram unavailable (assets are not configured)._",
-        "_Diagrama no disponible (recursos no configurados)._",
-        "_Diagramma non disponibile (asset non configurati)._",
+        "_Não foi possível gerar o diagrama a partir dos manifests YAML disponíveis._",
+        "_The diagram could not be generated from the available YAML manifests._",
+        "_No se pudo generar el diagrama a partir de los manifiestos YAML disponibles._",
+        "_Impossibile generare il diagramma dai manifest YAML disponibili._",
     ),
     "report.title": msg(
         "# Relatório de assessment OpenShift",

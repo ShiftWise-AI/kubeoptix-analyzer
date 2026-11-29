@@ -12,30 +12,18 @@ from agent.analysis.topology import TopologyResult
 from agent.i18n import t
 from agent.visualization.kubediagrams import is_kubediagrams_available, render_manifests
 from agent.visualization.markdown import embedded_markdown_image
-from agent.visualization.models import (
-    CompositionDataset,
-    DiagramEdge,
-    DiagramNode,
-    FlowchartDataset,
-    PieSlice,
-)
+from agent.visualization.models import CompositionDataset, PieSlice
 from agent.visualization.png.assets import safe_asset_filename
 from agent.visualization.png.composition import render_composition_png
-from agent.visualization.png.flowchart import render_flowchart_png
-
-
-def _safe_id(name: str) -> str:
-    cleaned = "".join(c if c.isalnum() else "_" for c in name)
-    if cleaned and cleaned[0].isdigit():
-        cleaned = f"n_{cleaned}"
-    return cleaned or "node"
 
 
 def collect_topology_manifests(ns: NamespaceArtifacts) -> tuple[Path, ...]:
     paths: list[Path] = []
     paths.extend(ns.deployments)
+    paths.extend(ns.pods)
     paths.extend(ns.services)
     paths.extend(ns.routes)
+    paths.extend(ns.hpas)
     paths.extend(ns.configmaps)
     seen: set[Path] = set()
     unique: list[Path] = []
@@ -45,46 +33,6 @@ def collect_topology_manifests(ns: NamespaceArtifacts) -> tuple[Path, ...]:
             seen.add(resolved)
             unique.append(path)
     return tuple(unique)
-
-
-def topology_flowchart_dataset(topo: TopologyResult, title: str) -> FlowchartDataset:
-    nodes: list[DiagramNode] = []
-    edges: list[DiagramEdge] = []
-    declared: set[str] = set()
-
-    def ensure_node(node_id: str, label: str, node_type: str) -> str:
-        if node_id not in declared:
-            declared.add(node_id)
-            nodes.append(DiagramNode(id=node_id, node_type=node_type, label=label))
-        return node_id
-
-    user_id = ensure_node("usuario", t("diagram.user"), "external")
-    app_ids: dict[str, str] = {}
-    for app in topo.apps:
-        app_ids[app] = ensure_node(_safe_id(app), app, "workload")
-
-    routed_apps = {r["app"] for r in topo.routes if r.get("app")}
-    for app in sorted(routed_apps):
-        edges.append(
-            DiagramEdge(
-                source_id=user_id,
-                target_id=app_ids[app],
-                edge_type="http",
-                label="HTTP/HTTPS",
-            )
-        )
-
-    for src, dst in topo.http_deps:
-        edges.append(
-            DiagramEdge(
-                source_id=app_ids.get(src, ensure_node(_safe_id(src), src, "workload")),
-                target_id=app_ids.get(dst, ensure_node(_safe_id(dst), dst, "workload")),
-                edge_type="calls",
-                label=t("diagram.calls"),
-            )
-        )
-
-    return FlowchartDataset(title=title, direction="TB", nodes=tuple(nodes), edges=tuple(edges))
 
 
 @dataclass
@@ -150,12 +98,5 @@ class ReportAssets:
             ]
             return "\n".join(lines), "kubediagrams"
 
-        dataset = topology_flowchart_dataset(topo, title)
-        render_flowchart_png(dataset, output)
-        self._last_diagram_engine = "matplotlib"
-        lines = [
-            t("diagram.matplotlib"),
-            "",
-            embedded_markdown_image(title, output),
-        ]
-        return "\n".join(lines), "matplotlib"
+        self._last_diagram_engine = None
+        return t("diagram.unavailable"), None
