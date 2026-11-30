@@ -3,10 +3,14 @@ FROM registry.access.redhat.com/ubi10:1785332448 AS cursor-bridge-build
 RUN dnf install -y python3-pip nodejs npm \
     && dnf clean all \
     && python3 -m pip install --no-cache-dir --no-deps --target /sdk "cursor-sdk==1.0.37" \
-    && npm --prefix /sdk/cursor_sdk/_vendor/bridge pkg set \
-        "overrides.undici=6.28.1" "overrides.@fastify/busboy=3.2.1" \
-    && npm --prefix /sdk/cursor_sdk/_vendor/bridge install \
-        --omit=dev --ignore-scripts --no-audit --no-fund
+    && npm --prefix /bridge-deps install --save-exact \
+        --omit=dev --ignore-scripts --no-audit --no-fund \
+        "undici@6.28.1" "@fastify/busboy@3.2.1" \
+    && rm -rf /sdk/cursor_sdk/_vendor/bridge/node_modules/undici \
+        /sdk/cursor_sdk/_vendor/bridge/node_modules/@fastify/busboy \
+    && cp -a /bridge-deps/node_modules/. /sdk/cursor_sdk/_vendor/bridge/node_modules/ \
+    && /sdk/cursor_sdk/_vendor/bridge/bin/node \
+        /sdk/cursor_sdk/_vendor/bridge/dist/bin/cursor-sdk-bridge.js --help >/dev/null
 
 FROM registry.access.redhat.com/ubi10:1785332448
 

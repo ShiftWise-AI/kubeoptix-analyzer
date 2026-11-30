@@ -140,6 +140,12 @@ process exit codes, and timeouts. Exceptions include tracebacks.
 SDK/HTTP request-body debug logging is not enabled; application logs do not add
 credentials, prompts, or artifact contents.
 
+If the Cursor bridge exits with `ERR_MODULE_NOT_FOUND` for `@anysphere/proto`,
+rebuild the image using the current Containerfile. The SDK wheel includes this
+private dependency, but running `npm install` inside its bridge directory prunes
+it. The image patches public dependencies separately and checks bridge module
+loading with `--help` during the build.
+
 After deployment, follow the analyzer pod logs and poll progress:
 
 ```bash
