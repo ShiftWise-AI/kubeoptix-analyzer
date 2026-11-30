@@ -116,6 +116,10 @@ LLM_MODEL=gpt-4o-mini
 
 `SYSTEM_SETTINGS_URL` points to a service exposing `GET /system-settings`. The analyzer reads `cursorApiKey`, `cursorModel`, `llmApiKey`, `llmModel`, and `status` from its JSON response. When the URL is configured locally but unavailable, the application warns and falls back to `.env`. In a container or OpenShift, an unreachable or missing system-settings service stops startup rather than silently continuing.
 
+The API propagates the validated report-language context from `/run` to its
+assessment worker, including Markdown postprocessing. Missing or unsupported
+languages remain errors; no default language is substituted.
+
 The following runtime variables are also supported:
 
 | Variable | Default | Purpose |

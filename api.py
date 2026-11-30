@@ -8,6 +8,7 @@ import signal
 import subprocess
 import threading
 import time
+from contextvars import copy_context
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from dataclasses import dataclass
@@ -811,8 +812,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             current_file=None,
         )
         worker = threading.Thread(
-            target=_execute_assessment,
-            args=(namespace_dirs, assessment_dir, reports_dir, timeout_s),
+            target=copy_context().run,
+            args=(_execute_assessment, namespace_dirs, assessment_dir, reports_dir, timeout_s),
             daemon=True,
         )
         worker.start()
