@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,7 @@ from agent.visualization.pregenerate import (
     generate_all_visualizations,
 )
 
+logger = logging.getLogger(__name__)
 
 def _initial_inventory(artifacts_dir: Path, max_file_chars: int) -> str:
     list_tool = next(
@@ -108,7 +111,12 @@ def run_assessment(
 
     for iteration in range(1, settings.max_iterations + 1):
         print(f"[agent] Iteration {iteration}/{settings.max_iterations}")
+        started_at = time.monotonic()
+        logger.debug("Starting LLM request iteration=%s model=%s messages=%s",
+                     iteration, settings.llm_model, len(messages))
         response = llm.chat(messages, tools=schemas)
+        logger.debug("LLM request returned iteration=%s elapsed_s=%.1f",
+                     iteration, time.monotonic() - started_at)
         choice = response.choices[0]
         message = choice.message
 
@@ -160,6 +168,8 @@ def run_assessment(
                         processed_files=processed_files,
                     )
                     result = tool.run(**args)
+                    logger.debug("Tool completed iteration=%s name=%s result_chars=%s",
+                                 iteration, name, len(result))
                     if current_file is not None:
                         processed_files.add(current_file)
                     _write_progress_event(
@@ -167,6 +177,7 @@ def run_assessment(
                         processed_files=processed_files,
                     )
             except Exception as exc:  # noqa: BLE001
+                logger.exception("Tool failed iteration=%s name=%s", iteration, name)
                 result = f"Error running {name}: {exc}"
 
             # Prevent huge tool results from overflowing the context window.
@@ -197,6 +208,7 @@ def run_assessment(
             visualizations,
         )
 
+    logger.debug("Finalizing Markdown report=%s sections=%s", dest, len(report.sections))
     content = finalize_report_markdown(
         report.render(),
         artifacts_dir=artifacts_dir,
@@ -209,4 +221,5 @@ def run_assessment(
     from agent.visualization.report_postprocess import cleanup_stray_report_scripts
 
     cleanup_stray_report_scripts(dest.parent)
+    logger.debug("Assessment complete report=%s bytes=%s", dest, dest.stat().st_size)
     return dest

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
+import time
 from pathlib import Path
 
 from agent.analysis.discovery import NamespaceArtifacts, discover_namespaces, list_apps
@@ -19,6 +21,7 @@ from agent.visualization.markdown import (
 )
 from agent.visualization.report_assets import ReportAssets
 
+logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class NamespaceVisualizations:
@@ -35,11 +38,14 @@ def _render_namespace_visualizations(
     assets: ReportAssets,
     worknodes,
 ) -> NamespaceVisualizations:
+    started_at = time.monotonic()
+    logger.debug("Analyzing visualization inputs namespace=%s", ns.name)
     apps = list_apps(ns)
     topo = analyze_topology(ns)
     resources = analyze_resources(ns, worknodes=worknodes)
     obs = analyze_observability(ns, apps)
 
+    logger.debug("Rendering topology namespace=%s", ns.name)
     topology_md, _ = assets.render_topology(
         f"{ns.name}_topology",
         t("viz.title_architecture", namespace=ns.name),
@@ -58,6 +64,7 @@ def _render_namespace_visualizations(
         if summary.cpu_lim_m > 0
     }
 
+    logger.debug("Rendering resource and error charts namespace=%s", ns.name)
     memory_chart_md = assets.render_composition(
         f"{ns.name}_mem_limits_by_app",
         t("viz.title_memory"),
@@ -81,6 +88,7 @@ def _render_namespace_visualizations(
         include_other=True,
     )
 
+    logger.debug("Visualizations complete namespace=%s elapsed_s=%.1f", ns.name, time.monotonic() - started_at)
     return NamespaceVisualizations(
         namespace=ns.name,
         topology_md=topology_md,
@@ -95,8 +103,10 @@ def generate_all_visualizations(
     artifacts_dir: Path,
 ) -> tuple[ReportAssets, list[NamespaceVisualizations]]:
     assets = ReportAssets(assets_dir=artifacts_dir / "report_assets")
+    logger.debug("Discovering worknodes and namespaces artifacts=%s", artifacts_dir)
     worknodes = discover_worknodes(artifacts_dir)
     namespaces = discover_namespaces(artifacts_dir)
+    logger.debug("Discovered namespaces=%s assets_dir=%s", len(namespaces), assets.assets_dir)
     results = [
         _render_namespace_visualizations(ns, assets, worknodes) for ns in namespaces
     ]

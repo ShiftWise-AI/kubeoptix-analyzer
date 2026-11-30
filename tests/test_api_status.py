@@ -3,11 +3,87 @@
 from __future__ import annotations
 
 import tempfile
+import subprocess
+import sys
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import api
+from agent.logging_config import configure_logging
+
+
+class DebugLoggingTests(unittest.TestCase):
+    def test_default_debug_and_third_party_logging_is_not_debug(self) -> None:
+        code = (
+            "import logging; from agent.logging_config import configure_logging; "
+            "configure_logging(); "
+            "assert logging.getLogger('agent.cli').isEnabledFor(logging.DEBUG); "
+            "assert logging.getLogger('api').isEnabledFor(logging.DEBUG); "
+            "assert not logging.getLogger('httpx').isEnabledFor(logging.DEBUG); "
+            "assert not logging.getLogger('openai').isEnabledFor(logging.DEBUG)"
+        )
+        env = api.os.environ.copy()
+        env.pop("KUBEOPTIX_LOG_LEVEL", None)
+        subprocess.run([sys.executable, "-c", code], env=env, check=True)
+
+    def test_level_override_and_invalid_level(self) -> None:
+        with patch.dict(api.os.environ, {"KUBEOPTIX_LOG_LEVEL": " info "}):
+            with patch("agent.logging_config.logging.basicConfig"), patch(
+                "agent.logging_config.logging.getLogger"
+            ) as get_logger:
+                configure_logging()
+                get_logger.return_value.setLevel.assert_called_with(api.logging.INFO)
+        with patch.dict(api.os.environ, {"KUBEOPTIX_LOG_LEVEL": "invalid"}):
+            with self.assertRaisesRegex(ValueError, "Invalid KUBEOPTIX_LOG_LEVEL"):
+                configure_logging()
+
+    def test_subprocess_output_is_logged_before_exit_and_still_captured(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker = root / "logged"
+            code = (
+                "import pathlib, sys, time; "
+                "print('stdout ready', flush=True); "
+                "print('stderr ready', file=sys.stderr, flush=True); "
+                "marker = pathlib.Path(sys.argv[1]); "
+                "deadline = time.monotonic() + 3\n"
+                "while not marker.exists() and time.monotonic() < deadline:\n"
+                "    time.sleep(0.01)\n"
+                "sys.exit(0 if marker.exists() else 1)"
+            )
+            with patch.object(api.logger, "info", side_effect=lambda *args: marker.touch()) as log:
+                completed = api._run_command_with_progress(
+                    [sys.executable, "-u", "-c", code, str(marker)],
+                    cwd=root,
+                    env=api.os.environ.copy(),
+                    timeout_s=5,
+                    progress_path=root / "progress.json",
+                    namespace_dir=root,
+                    tracked_files=set(),
+                    processed_files=set(),
+                )
+            self.assertEqual(completed.returncode, 0)
+            self.assertEqual(completed.stdout, "stdout ready\n")
+            self.assertEqual(completed.stderr, "stderr ready\n")
+            self.assertEqual(log.call_count, 2)
+
+    def test_subprocess_timeout_preserves_partial_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaises(subprocess.TimeoutExpired) as raised:
+                api._run_command_with_progress(
+                    [sys.executable, "-u", "-c", "import time; print('waiting'); time.sleep(60)"],
+                    cwd=root,
+                    env=api.os.environ.copy(),
+                    timeout_s=1,
+                    progress_path=root / "progress.json",
+                    namespace_dir=root,
+                    tracked_files=set(),
+                    processed_files=set(),
+                )
+            self.assertEqual(raised.exception.stdout, "waiting\n")
 
 
 class FinalizeStatusTests(unittest.TestCase):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import re
 from pathlib import Path
@@ -10,10 +11,12 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from agent.config import validate_llm_env
+from agent.logging_config import configure_logging
 from agent.system_settings import SettingsLoadError, load_runtime_settings
 
 _ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(_ROOT / ".env")
+logger = logging.getLogger("agent.cli")
 
 
 def _report_stats(path: Path) -> None:
@@ -27,6 +30,7 @@ def _report_stats(path: Path) -> None:
 
 
 def main() -> None:
+    configure_logging()
     parser = argparse.ArgumentParser(
         description=(
             "OpenShift assessment via Cursor SDK or OpenAI-compatible LLM (ReAct + tools)."
@@ -58,8 +62,10 @@ def main() -> None:
     report = Path(args.report) if args.report else None
 
     try:
+        logger.debug("Loading runtime settings before assessment")
         load_runtime_settings()
     except SettingsLoadError as exc:
+        logger.exception("Failed to load runtime settings")
         raise SystemExit(str(exc)) from exc
     validate_llm_env()
 
@@ -102,4 +108,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        logger.exception("Assessment failed")
+        raise

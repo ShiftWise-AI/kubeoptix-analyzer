@@ -124,10 +124,34 @@ The following runtime variables are also supported:
 | `KUBEOPTIX_API_PORT` | `8000` | HTTP port |
 | `KUBEOPTIX_RUN_SCRIPT` | `run-ocp.sh` | Script invoked by the API for each namespace |
 | `KUBEOPTIX_API_TIMEOUT_S` | `7200` | Per-namespace API execution timeout |
+| `KUBEOPTIX_LOG_LEVEL` | `DEBUG` | Application logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
 | `KUBEOPTIX_PROGRESS_WINDOW_S` | `18` | Estimated progress window for each phase |
 | `AGENT_MAX_ITERATIONS` | `20` | Maximum LLM/tool iterations |
 | `AGENT_MAX_FILE_CHARS` | `20000` | Maximum file content read by the agent |
 | `SYSTEM_SETTINGS_TIMEOUT_S` | `30` | System Settings API timeout |
+
+### Debugging report generation
+
+Debug logging is enabled by default in the CLI, container, and Helm chart.
+The API streams each namespace process's stdout/stderr to the pod logs while
+preserving captured output, and logs a heartbeat every 30 seconds at `DEBUG`.
+Stage logs identify visualization generation, LLM requests, Markdown finalization,
+process exit codes, and timeouts. Exceptions include tracebacks.
+SDK/HTTP request-body debug logging is not enabled; application logs do not add
+credentials, prompts, or artifact contents.
+
+After deployment, follow the analyzer pod logs and poll progress:
+
+```bash
+oc logs -n shiftwise-ai <analyzer-pod> -f --timestamps
+oc port-forward -n shiftwise-ai service/analyzer-api 8000:8000
+# In another terminal:
+curl -fsS http://localhost:8000/analysis/status
+curl -fsS http://localhost:8000/reports/files
+```
+
+To reduce verbosity after diagnosis, deploy with
+`--set env.KUBEOPTIX_LOG_LEVEL=INFO`.
 
 The Helm chart exposes runtime configuration through `values.yaml`:
 

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import os
+import logging
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 _ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(_ROOT / ".env")
+logger = logging.getLogger(__name__)
 
 _CURSOR_MODEL_ALIASES = {
     "deafult": "default",
@@ -62,6 +65,7 @@ def run_cursor_assessment(
     out = resolve_report_path(artifacts_dir, report_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
+    logger.debug("Preparing visualizations artifacts=%s report=%s", artifacts_dir, out)
     assets, visualizations = generate_all_visualizations(artifacts_dir)
     viz_catalog = format_visualization_catalog(visualizations)
     if visualizations:
@@ -87,6 +91,8 @@ def run_cursor_assessment(
     print(f"[agent] Model: {model}")
     print(f"[agent] Target report: {out}")
 
+    started_at = time.monotonic()
+    logger.debug("Starting Cursor Agent.prompt model=%s cwd=%s report=%s", model, artifacts_dir, out)
     result = Agent.prompt(
         prompt,
         AgentOptions(
@@ -98,6 +104,8 @@ def run_cursor_assessment(
 
     status = getattr(result, "status", None)
     text = getattr(result, "result", None) or ""
+    logger.debug("Cursor Agent.prompt returned status=%s elapsed_s=%.1f report_exists=%s",
+                 status, time.monotonic() - started_at, out.is_file())
     print(f"[agent] Cursor status: {status}")
     if text:
         preview = str(text).strip()
@@ -118,6 +126,7 @@ def run_cursor_assessment(
     else:
         print(f"[agent] Report generated at: {out}")
 
+    logger.debug("Finalizing Markdown report=%s bytes=%s", out, out.stat().st_size)
     content = out.read_text(encoding="utf-8")
     final = finalize_report_markdown(
         content,
@@ -132,4 +141,5 @@ def run_cursor_assessment(
     from agent.visualization.report_postprocess import cleanup_stray_report_scripts
 
     cleanup_stray_report_scripts(out.parent)
+    logger.debug("Assessment complete report=%s bytes=%s", out, out.stat().st_size)
     return out
