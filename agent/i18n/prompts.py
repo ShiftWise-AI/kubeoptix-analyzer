@@ -15,6 +15,12 @@ explicativo visível ao usuário deve estar em português do Brasil. Não mistur
 Mantenha inalterados nomes de recursos, campos, identificadores, URLs, classes QoS
 (Guaranteed, Burstable, BestEffort) e valores de API.
 
+Todos os sete itens numerados abaixo são obrigatórios. Registre cada item em uma
+seção própria com `write_report_section`; não encerre a análise após o item 3.
+Antes de concluir, confira que os itens 1 a 7 estão presentes no relatório.
+No item 3, inclua o PNG específico de cada namespace encontrado nos artefatos.
+Não proponha divisões nem namespaces hipotéticos que não estejam nos artefatos.
+
 Foque em:
 - Inventário do namespace e das aplicações
 - Saúde e configuração de Deployments/DeploymentConfigs/StatefulSets (réplicas, imagens, sondas, recursos)
@@ -37,11 +43,11 @@ Visualizações (obrigatório):
 - Para gráficos extras, chame `render_composition_chart` ou `render_topology_diagram`
   e cole o Markdown retornado exatamente como fornecido.
 
-Estrutura sugerida (use estes títulos):
+Estrutura (use estes títulos):
 1. Sumário executivo
 2. Inventário (subseções em tabela; 2.6 Operadores/CSVs obrigatoriamente em tabela Markdown)
 3. Arquitetura reversa (incluir o diagrama PNG de topologia)
-4. Recursos de CPU e memória (incluir os gráficos PNG de composição)
+4. Recursos de CPU e memória (incluir os gráficos PNG de composi ção)
 5. Observabilidade / análise de logs (incluir gráficos PNG de erros quando houver dados)
 6. Achados (por severidade: alto / médio / baixo)
 7. Recomendações
@@ -57,6 +63,12 @@ Every user-visible title, subtitle, description, label, message, table header, a
 explanatory sentence must be in English (United States). Do not mix languages.
 Leave resource names, field names, identifiers, URLs, QoS classes
 (Guaranteed, Burstable, BestEffort), and API values unchanged.
+
+All seven numbered items below are mandatory. Record each item in its own
+`write_report_section` section; do not stop after item 3. Before finishing, verify
+that items 1 through 7 are present in the report. Item 3 must include the
+namespace-specific PNG for every namespace found in the artifacts. Do not propose
+hypothetical namespace splits that are not represented in the artifacts.
 
 Focus on:
 - Namespace and application inventory
@@ -81,7 +93,7 @@ Visualizations (mandatory):
 - For extra charts, call `render_composition_chart` or `render_topology_diagram`
   and paste the returned Markdown exactly as provided.
 
-Suggested structure (use these titles):
+Structure (use these titles):
 1. Executive summary
 2. Inventory (table subsections; 2.6 Operators/CSVs must be a Markdown table)
 3. Reverse architecture (include the topology PNG diagram)
@@ -101,6 +113,13 @@ Todo título, subtítulo, descripción, etiqueta, mensaje, encabezado de tabla y
 explicativo visible para el usuario debe estar en español de España. No mezcles idiomas.
 Deja sin cambios los nombres de recursos, campos, identificadores, URL, clases QoS
 (Guaranteed, Burstable, BestEffort) y los valores de API.
+
+Los siete elementos numerados siguientes son obligatorios. Registra cada elemento
+en su propia sección con `write_report_section`; no termines el análisis después
+del elemento 3. Antes de finalizar, comprueba que los elementos 1 a 7 estén en el
+informe. El elemento 3 debe incluir el PNG específico de cada espacio de nombres
+encontrado en los artefactos. No propongas divisiones ni espacios de nombres
+hipotéticos que no aparezcan en los artefactos.
 
 Céntrate en:
 - Inventario del espacio de nombres y de las aplicaciones
@@ -124,7 +143,7 @@ Visualizaciones (obligatorio):
 - Para gráficos adicionales, llama a `render_composition_chart` o `render_topology_diagram`
   y pega el Markdown devuelto exactamente como se proporciona.
 
-Estructura sugerida (usa estos títulos):
+Estructura (usa estos títulos):
 1. Resumen ejecutivo
 2. Inventario (subsecciones en tabla; 2.6 Operadores/CSV obligatoriamente en tabla Markdown)
 3. Arquitectura inversa (incluir el diagrama PNG de topología)
@@ -144,6 +163,13 @@ Ogni titolo, sottotitolo, descrizione, etichetta, messaggio, intestazione di tab
 testo esplicativo visibile all'utente deve essere in italiano. Non mescolare le lingue.
 Lascia invariati nomi di risorse, campi, identificatori, URL, classi QoS
 (Guaranteed, Burstable, BestEffort) e valori delle API.
+
+Tutti e sette gli elementi numerati seguenti sono obbligatori. Registra ogni
+elemento in una sezione separata con `write_report_section`; non terminare l'analisi
+dopo l'elemento 3. Prima di concludere, verifica che gli elementi da 1 a 7 siano
+presenti nel report. L'elemento 3 deve includere il PNG specifico di ogni spazio
+dei nomi trovato negli artefatti. Non proporre suddivisioni o spazi dei nomi
+ipotetici non presenti negli artefatti.
 
 Concentrati su:
 - Inventario dello spazio dei nomi e delle applicazioni
@@ -167,7 +193,7 @@ Visualizzazioni (obbligatorio):
 - Per grafici aggiuntivi, chiama `render_composition_chart` o `render_topology_diagram`
   e incolla il Markdown restituito esattamente come fornito.
 
-Struttura suggerita (usa questi titoli):
+Struttura (usa questi titoli):
 1. Riepilogo esecutivo
 2. Inventario (sottosezioni in tabella; 2.6 Operatori/CSV obbligatoriamente in tabella Markdown)
 3. Architettura inversa (includere il diagramma PNG della topologia)
@@ -190,6 +216,11 @@ inalterados nomes técnicos, campos, identificadores, URLs e valores de API.
 
 Grave o relatório exatamente em:
 {report_path}
+
+Não termine após o item 3. Antes de responder, confira se todos os oito itens
+numerados e suas subseções foram executados e incluídos no arquivo. No item 3,
+inclua o diagrama PNG de cada namespace encontrado nos artefatos, sem propor
+divisões hipotéticas.
 
 O arquivo deve ser fácil de entender por humanos e conter estas seções:
 
@@ -247,6 +278,11 @@ names, fields, identifiers, URLs, and API values unchanged.
 Write the report exactly to:
 {report_path}
 
+Do not stop after item 3. Before replying, verify that all eight numbered items
+and their subsections have been completed and included in the file. Item 3 must
+include a topology PNG for every namespace found in the artifacts; do not propose
+hypothetical namespace splits.
+
 The file must be easy for humans to read and contain these sections:
 
 1. Executive summary
@@ -301,6 +337,11 @@ los nombres técnicos, campos, identificadores, URL y valores de API.
 
 Escribe el informe exactamente en:
 {report_path}
+
+No termines después del elemento 3. Antes de responder, comprueba que los ocho
+elementos numerados y sus subsecciones se hayan completado e incluido en el
+archivo. El elemento 3 debe incluir un PNG de topología para cada espacio de
+nombres encontrado en los artefactos; no propongas divisiones hipotéticas.
 
 El archivo debe ser fácil de entender y contener estas secciones:
 
@@ -357,6 +398,11 @@ nomi tecnici, campi, identificatori, URL e valori delle API.
 Scrivi il report esattamente in:
 {report_path}
 
+Non terminare dopo l'elemento 3. Prima di rispondere, verifica che tutti gli otto
+elementi numerati e le relative sottosezioni siano stati completati e inclusi nel
+file. L'elemento 3 deve includere un PNG della topologia per ogni spazio dei nomi
+trovato negli artefatti; non proporre suddivisioni ipotetiche.
+
 Il file deve essere facile da capire e contenere queste sezioni:
 
 1. Riepilogo esecutivo
@@ -405,4 +451,110 @@ Regole:
 PROMPT_MESSAGES: dict[str, dict[str, str]] = {
     "prompt.system": _SYSTEM,
     "prompt.cursor": _CURSOR,
+    "prompt.section.executive": {
+        "pt-br": "Sumário executivo",
+        "en-us": "Executive summary",
+        "es": "Resumen ejecutivo",
+        "it": "Riepilogo esecutivo",
+    },
+    "prompt.section.inventory": {
+        "pt-br": "Inventário",
+        "en-us": "Inventory",
+        "es": "Inventario",
+        "it": "Inventario",
+    },
+    "prompt.section.architecture": {
+        "pt-br": "Arquitetura reversa",
+        "en-us": "Reverse architecture",
+        "es": "Arquitectura inversa",
+        "it": "Architettura inversa",
+    },
+    "prompt.section.resources": {
+        "pt-br": "Recursos de CPU e memória",
+        "en-us": "CPU and memory resources",
+        "es": "Recursos de CPU y memoria",
+        "it": "Risorse CPU e memoria",
+    },
+    "prompt.section.observability": {
+        "pt-br": "Observabilidade",
+        "en-us": "Observability",
+        "es": "Observabilidad",
+        "it": "Osservabilità",
+    },
+    "prompt.section.findings": {
+        "pt-br": "Achados",
+        "en-us": "Findings",
+        "es": "Hallazgos",
+        "it": "Risultati",
+    },
+    "prompt.section.recommendations": {
+        "pt-br": "Recomendações",
+        "en-us": "Recommendations",
+        "es": "Recomendaciones",
+        "it": "Raccomandazioni",
+    },
+    "prompt.section.configmaps": {
+        "pt-br": "ConfigMaps e dados sensíveis",
+        "en-us": "ConfigMaps and sensitive data",
+        "es": "ConfigMaps y datos sensibles",
+        "it": "ConfigMap e dati sensibili",
+    },
+    "prompt.section.action_plan": {
+        "pt-br": "Plano de ação",
+        "en-us": "Action plan",
+        "es": "Plan de acción",
+        "it": "Piano d'azione",
+    },
+    "prompt.section.references": {
+        "pt-br": "Referências utilizadas",
+        "en-us": "References used",
+        "es": "Referencias utilizadas",
+        "it": "Riferimenti utilizzati",
+    },
+    "prompt.continue_missing_sections": {
+        "pt-br": (
+            "A análise ainda não terminou. Registre as seções obrigatórias "
+            "pendentes com `write_report_section`: {sections}. Continue usando "
+            "os artefatos e ferramentas disponíveis; não repita seções já concluídas."
+        ),
+        "en-us": (
+            "The assessment is not complete. Register these missing required "
+            "sections with `write_report_section`: {sections}. Continue using "
+            "the available artifacts and tools; do not repeat completed sections."
+        ),
+        "es": (
+            "La evaluación aún no ha terminado. Registra las secciones obligatorias "
+            "pendientes con `write_report_section`: {sections}. Continúa usando "
+            "los artefactos y herramientas disponibles; no repitas secciones completas."
+        ),
+        "it": (
+            "La valutazione non è completa. Registra le sezioni obbligatorie "
+            "mancanti con `write_report_section`: {sections}. Continua usando "
+            "gli artefatti e gli strumenti disponibili; non ripetere le sezioni completate."
+        ),
+    },
+    "prompt.continue_cursor": {
+        "pt-br": (
+            "Leia o relatório existente em {path} e complete somente estas seções "
+            "obrigatórias que faltam: {sections}. Preserve as seções já concluídas, "
+            "use os artefatos disponíveis e salve novamente no mesmo caminho."
+        ),
+        "en-us": (
+            "Read the existing report at {path} and complete only these missing "
+            "required sections: {sections}. Preserve completed sections, use the "
+            "available artifacts, and save the report to the same path."
+        ),
+        "es": (
+            "Lee el informe existente en {path} y completa únicamente estas "
+            "secciones obligatorias pendientes: {sections}. Conserva las secciones "
+            "completadas, utiliza los artefactos disponibles y guarda el informe "
+            "en la misma ruta."
+        ),
+        "it": (
+            "Leggi il report esistente in {path} e completa solo queste sezioni "
+            "obbligatorie mancanti: {sections}. Conserva le sezioni completate, "
+            "usa gli artefatti disponibili e salva nuovamente il report nello "
+            "stesso percorso."
+        ),
+    },
 }

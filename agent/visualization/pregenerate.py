@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
+import re
 import time
 from pathlib import Path
 
@@ -18,6 +19,11 @@ from agent.visualization.markdown import (
     image_search_dirs,
     strip_local_image_refs,
     strip_unresolvable_image_refs,
+)
+from agent.report_sections import (
+    append_to_markdown_report_section,
+    find_report_section,
+    markdown_report_section_body,
 )
 from agent.visualization.report_assets import ReportAssets
 
@@ -153,10 +159,6 @@ def format_visualization_catalog(
     return "\n".join(lines).rstrip()
 
 
-def _report_has_embedded_images(content: str) -> bool:
-    return "data:image/png;base64," in content
-
-
 def embedded_image_count(content: str) -> int:
     return content.count("data:image/png;base64,")
 
@@ -165,25 +167,112 @@ def append_visualizations_to_markdown(
     content: str,
     visualizations: list[NamespaceVisualizations],
 ) -> str:
-    """Anexa visualizações pré-geradas quando o relatório ainda não tem PNGs embutidos."""
-    if not visualizations or _report_has_embedded_images(content):
+    """Place every generated visualization in its matching numbered section."""
+    if not visualizations:
         return content
-    catalog = format_visualization_catalog(visualizations)
-    return f"{content.rstrip()}\n\n## {t('viz.heading')}\n\n{catalog}\n"
+
+    image_uri = re.compile(r"!\[[^\]]*\]\((data:image/png;base64,[^)]+)\)")
+    specs = (
+        ("architecture", "viz.ns_architecture", "topology_md"),
+        ("resources", "viz.ns_memory", "memory_chart_md"),
+        ("resources", "viz.ns_cpu", "cpu_chart_md"),
+        ("observability", "viz.ns_errors_app", "errors_by_app_md"),
+        ("observability", "viz.ns_errors_cat", "errors_by_category_md"),
+    )
+    pending: list[str] = []
+
+    for viz in visualizations:
+        for section_key, heading_key, attr_name in specs:
+            markdown = getattr(viz, attr_name)
+            match = image_uri.search(markdown)
+            if match is None and section_key != "architecture":
+                continue
+
+            body = markdown_report_section_body(content, section_key)
+            if body is None:
+                pending.extend(
+                    [t(heading_key, namespace=viz.namespace), markdown.strip()]
+                )
+                continue
+            if match is not None and match.group(1) in body:
+                continue
+            if match is None and markdown.strip() in body:
+                continue
+
+            block = (
+                f"{t(heading_key, namespace=viz.namespace)}\n\n"
+                f"{markdown.strip()}"
+            )
+            content = append_to_markdown_report_section(content, section_key, block)
+
+    if pending:
+        pending_markdown = "\n\n".join(pending)
+        content = (
+            f"{content.rstrip()}\n\n## {t('viz.heading')}\n\n"
+            f"{pending_markdown}\n"
+        )
+    return content
 
 
 def append_missing_visualizations(
     sections: list[tuple[str, str]],
     visualizations: list[NamespaceVisualizations],
 ) -> list[tuple[str, str]]:
-    """Garante que o relatório referencia PNGs quando o LLM não os incluiu."""
-    body = "\n".join(text for _, text in sections)
-    if not visualizations or _report_has_embedded_images(body):
+    """Place every generated visualization in its corresponding report section."""
+    if not visualizations:
         return sections
 
-    catalog = format_visualization_catalog(visualizations)
     updated = list(sections)
-    updated.append((t("viz.heading"), catalog))
+    pending: list[str] = []
+    image_uri = re.compile(r"!\[[^\]]*\]\((data:image/png;base64,[^)]+)\)")
+
+    section_visualizations = (
+        ("architecture", "viz.ns_architecture", ("topology_md",)),
+        (
+            "resources",
+            "viz.ns_memory",
+            ("memory_chart_md",),
+        ),
+        (
+            "resources",
+            "viz.ns_cpu",
+            ("cpu_chart_md",),
+        ),
+        (
+            "observability",
+            "viz.ns_errors_app",
+            ("errors_by_app_md",),
+        ),
+        (
+            "observability",
+            "viz.ns_errors_cat",
+            ("errors_by_category_md",),
+        ),
+    )
+
+    for viz in visualizations:
+        for section_key, heading_key, attr_names in section_visualizations:
+            markdown = getattr(viz, attr_names[0])
+            match = image_uri.search(markdown)
+            if match is None and section_key != "architecture":
+                continue
+
+            index = find_report_section(updated, section_key)
+            heading = t(heading_key, namespace=viz.namespace)
+            if index is None:
+                pending.extend((heading, markdown))
+                continue
+
+            title, body = updated[index]
+            if match is not None and match.group(1) in body:
+                continue
+            if match is None and markdown.strip() in body:
+                continue
+            block = f"{heading}\n\n{markdown.strip()}"
+            updated[index] = (title, f"{body.rstrip()}\n\n{block}".strip())
+
+    if pending:
+        updated.append((t("viz.heading"), "\n\n".join(pending)))
     return updated
 
 
@@ -213,7 +302,6 @@ def finalize_report_markdown(
         artifacts_dir=artifacts_dir,
         report_dir=report_dir,
     )
-    if visualizations and embedded_image_count(content) == 0:
-        catalog = format_visualization_catalog(visualizations)
-        content = f"{content.rstrip()}\n\n## {t('viz.heading')}\n\n{catalog}\n"
+    if visualizations:
+        content = append_visualizations_to_markdown(content, visualizations)
     return strip_local_image_refs(content)

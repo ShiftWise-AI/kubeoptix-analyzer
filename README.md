@@ -21,7 +21,7 @@ Both entry points invoke the same report-generation pipeline. The API runs one n
 - Identifies missing readiness/liveness probes, insecure routes, and common misconfigurations.
 - Scans logs for error patterns and observability gaps.
 - Generates PNG visualizations and embeds them into the Markdown report.
-- Renders architecture diagrams deterministically from collected YAML manifests with KubeDiagrams and Graphviz; the LLM embeds these images rather than drawing them.
+- Renders a topology PNG for every discovered namespace, using KubeDiagrams and Graphviz when available and a matplotlib graph fallback otherwise; the LLM embeds these images rather than drawing them.
 - Produces a Markdown assessment report for a namespace or for all discovered namespaces.
 - Runs as a CLI or through an HTTP API in a containerized OpenShift deployment.
 

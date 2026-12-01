@@ -53,6 +53,30 @@ MESSAGES: dict[str, dict[str, str]] = {
         "_No se pudo generar el diagrama a partir de los manifiestos YAML disponibles._",
         "_Impossibile generare il diagramma dai manifest YAML disponibili._",
     ),
+    "diagram.fallback": msg(
+        "_Diagrama de topologia gerado a partir das relações identificáveis nos artefatos._",
+        "_Topology diagram generated from relationships identifiable in the artifacts._",
+        "_Diagrama de topología generado a partir de las relaciones identificables en los artefactos._",
+        "_Diagramma della topologia generato dalle relazioni identificabili negli artefatti._",
+    ),
+    "diagram.external_user": msg(
+        "Usuário externo",
+        "External user",
+        "Usuario externo",
+        "Utente esterno",
+    ),
+    "diagram.namespace_node": msg(
+        "Namespace {namespace}",
+        "Namespace {namespace}",
+        "Espacio de nombres {namespace}",
+        "Spazio dei nomi {namespace}",
+    ),
+    "diagram.namespace_empty": msg(
+        "Nenhum componente identificável",
+        "No identifiable components",
+        "No se identificaron componentes",
+        "Nessun componente identificabile",
+    ),
     "report.title": msg(
         "# Relatório de assessment OpenShift",
         "# OpenShift assessment report",
@@ -100,6 +124,50 @@ MESSAGES: dict[str, dict[str, str]] = {
         "The agent reached the iteration limit before finishing the analysis.",
         "El agente alcanzó el límite de iteraciones antes de concluir el análisis.",
         "L'agente ha raggiunto il limite di iterazioni prima di completare l'analisi.",
+    ),
+    "report.incomplete_missing": msg(
+        "Seções obrigatórias pendentes: {sections}.",
+        "Missing required sections: {sections}.",
+        "Secciones obligatorias pendientes: {sections}.",
+        "Sezioni obbligatorie mancanti: {sections}.",
+    ),
+    "report.incomplete_error": msg(
+        "Análise incompleta; faltam seções obrigatórias: {sections}. "
+        "Relatório parcial: {path}",
+        "Assessment incomplete; required sections are missing: {sections}. "
+        "Partial report: {path}",
+        "Evaluación incompleta; faltan secciones obligatorias: {sections}. "
+        "Informe parcial: {path}",
+        "Valutazione incompleta; mancano sezioni obbligatorie: {sections}. "
+        "Report parziale: {path}",
+    ),
+    "assessment.stopped_missing": msg(
+        "Análise interrompida antes do registro das seções obrigatórias: {sections}.",
+        "Assessment stopped before required sections were recorded: {sections}.",
+        "La evaluación se detuvo antes de registrar las secciones obligatorias: {sections}.",
+        "La valutazione si è interrotta prima di registrare le sezioni obbligatorie: {sections}.",
+    ),
+    "assessment.iteration_limit": msg(
+        "Limite de iterações atingido antes de registrar todas as seções obrigatórias.",
+        "Iteration limit reached before all required sections were recorded.",
+        "Se alcanzó el límite de iteraciones antes de registrar todas las secciones obligatorias.",
+        "Limite di iterazioni raggiunto prima di registrare tutte le sezioni obbligatorie.",
+    ),
+    "assessment.cursor_continuing": msg(
+        "Continuando a análise; seções pendentes: {sections}",
+        "Continuing assessment; missing sections: {sections}",
+        "Continuando la evaluación; secciones pendientes: {sections}",
+        "Valutazione in continuazione; sezioni mancanti: {sections}",
+    ),
+    "assessment.cursor_incomplete": msg(
+        "Análise via Cursor incompleta após {attempts} tentativas de continuação. "
+        "Seções pendentes: {sections}. Relatório parcial: {path}",
+        "Cursor assessment remains incomplete after {attempts} continuation attempts. "
+        "Missing sections: {sections}. Partial report: {path}",
+        "La evaluación de Cursor sigue incompleta después de {attempts} intentos de continuación. "
+        "Secciones pendientes: {sections}. Informe parcial: {path}",
+        "La valutazione Cursor è ancora incompleta dopo {attempts} tentativi di continuazione. "
+        "Sezioni mancanti: {sections}. Report parziale: {path}",
     ),
     "viz.none": msg(
         "Nenhuma visualização foi gerada (nenhum namespace encontrado).",

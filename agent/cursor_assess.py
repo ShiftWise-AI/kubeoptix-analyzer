@@ -44,7 +44,12 @@ def run_cursor_assessment(
         ) from exc
 
     from agent.local_analyze import resolve_report_path
+    from agent.i18n import t
     from agent.prompts import build_cursor_prompt
+    from agent.report_sections import (
+        CURSOR_REQUIRED_SECTION_KEYS,
+        missing_required_sections,
+    )
     from agent.visualization.pregenerate import (
         finalize_report_markdown,
         format_visualization_catalog,
@@ -82,8 +87,6 @@ def run_cursor_assessment(
     _initialize_progress_file(progress_path)
     prompt = build_cursor_prompt(str(out), progress_path=progress_path)
     if viz_catalog.strip():
-        from agent.i18n import t
-
         prompt = f"{prompt}\n\n{t('viz.cursor_note')}\n\n{viz_catalog}\n"
 
     print(f"[agent] LLM mode via Cursor SDK")
@@ -93,14 +96,12 @@ def run_cursor_assessment(
 
     started_at = time.monotonic()
     logger.debug("Starting Cursor Agent.prompt model=%s cwd=%s report=%s", model, artifacts_dir, out)
-    result = Agent.prompt(
-        prompt,
-        AgentOptions(
-            api_key=api_key,
-            model=model,
-            local=LocalAgentOptions(cwd=str(artifacts_dir)),
-        ),
+    options = AgentOptions(
+        api_key=api_key,
+        model=model,
+        local=LocalAgentOptions(cwd=str(artifacts_dir)),
     )
+    result = Agent.prompt(prompt, options)
 
     status = getattr(result, "status", None)
     text = getattr(result, "result", None) or ""
@@ -125,6 +126,45 @@ def run_cursor_assessment(
             )
     else:
         print(f"[agent] Report generated at: {out}")
+
+    for _ in range(3):
+        current_content = out.read_text(encoding="utf-8")
+        missing_sections = missing_required_sections(
+            [("", current_content)],
+            required_keys=CURSOR_REQUIRED_SECTION_KEYS,
+        )
+        if not missing_sections:
+            break
+        section_titles = ", ".join(
+            t(f"prompt.section.{key}") for key in missing_sections
+        )
+        print(
+            f"[agent] {t('assessment.cursor_continuing', sections=section_titles)}"
+        )
+        Agent.prompt(
+            t(
+                "prompt.continue_cursor",
+                path=str(out),
+                sections=section_titles,
+            ),
+            options,
+        )
+    else:
+        missing_sections = missing_required_sections(
+            [("", out.read_text(encoding="utf-8"))],
+            required_keys=CURSOR_REQUIRED_SECTION_KEYS,
+        )
+        section_titles = ", ".join(
+            t(f"prompt.section.{key}") for key in missing_sections
+        )
+        raise SystemExit(
+            t(
+                "assessment.cursor_incomplete",
+                attempts=3,
+                sections=section_titles,
+                path=out,
+            )
+        )
 
     logger.debug("Finalizing Markdown report=%s bytes=%s", out, out.stat().st_size)
     content = out.read_text(encoding="utf-8")

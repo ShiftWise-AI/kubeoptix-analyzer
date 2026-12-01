@@ -17,6 +17,7 @@ from agent.report import ReportBuilder
 from agent.tools import build_all_tools, openai_tool_schemas, tools_by_name
 from agent.tools.filesystem import build_filesystem_tools
 from agent.local_analyze import resolve_report_path
+from agent.report_sections import missing_required_sections
 from agent.visualization.pregenerate import (
     append_missing_visualizations,
     finalize_report_markdown,
@@ -108,6 +109,7 @@ def run_assessment(
     print(f"[agent] Model: {settings.llm_model}")
     print(f"[agent] Tools: {', '.join(registry)}")
     processed_files: set[str] = set()
+    incomplete_sections: list[str] = []
 
     for iteration in range(1, settings.max_iterations + 1):
         print(f"[agent] Iteration {iteration}/{settings.max_iterations}")
@@ -139,6 +141,25 @@ def run_assessment(
         messages.append(assistant_msg)
 
         if not message.tool_calls:
+            missing_sections = missing_required_sections(report.sections)
+            if missing_sections:
+                section_titles = ", ".join(
+                    t(f"prompt.section.{key}") for key in missing_sections
+                )
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": t(
+                            "prompt.continue_missing_sections",
+                            sections=section_titles,
+                        ),
+                    }
+                )
+                logger.warning(
+                    t("assessment.stopped_missing", sections=section_titles)
+                )
+                continue
+
             final_text = _message_content(message).strip()
             if final_text and not report.sections:
                 report.add_section("Resumo do agente", final_text)
@@ -195,11 +216,17 @@ def run_assessment(
                 }
             )
     else:
-        print("[agent] Iteration limit reached.")
-        if not report.sections:
+        missing_sections = missing_required_sections(report.sections)
+        if missing_sections:
+            incomplete_sections = missing_sections
+            print(f"[agent] {t('assessment.iteration_limit')}")
+            section_titles = ", ".join(
+                t(f"prompt.section.{key}") for key in missing_sections
+            )
             report.add_section(
                 t("report.incomplete_title"),
-                t("report.incomplete_body"),
+                f"{t('report.incomplete_body')}\n\n"
+                f"{t('report.incomplete_missing', sections=section_titles)}",
             )
 
     if visualizations:
@@ -221,5 +248,17 @@ def run_assessment(
     from agent.visualization.report_postprocess import cleanup_stray_report_scripts
 
     cleanup_stray_report_scripts(dest.parent)
-    logger.debug("Assessment complete report=%s bytes=%s", dest, dest.stat().st_size)
+    logger.debug("Report written report=%s bytes=%s", dest, dest.stat().st_size)
+    if incomplete_sections:
+        section_titles = ", ".join(
+            t(f"prompt.section.{key}") for key in incomplete_sections
+        )
+        raise SystemExit(
+            t(
+                "report.incomplete_error",
+                sections=section_titles,
+                path=dest,
+            )
+        )
+    logger.debug("Assessment complete report=%s", dest)
     return dest
