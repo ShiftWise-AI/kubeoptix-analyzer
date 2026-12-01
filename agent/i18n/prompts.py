@@ -18,8 +18,11 @@ Mantenha inalterados nomes de recursos, campos, identificadores, URLs, classes Q
 Todos os sete itens numerados abaixo são obrigatórios. Registre cada item em uma
 seção própria com `write_report_section`; não encerre a análise após o item 3.
 Antes de concluir, confira que os itens 1 a 7 estão presentes no relatório.
-No item 3, inclua o PNG específico de cada namespace encontrado nos artefatos.
-Não proponha divisões nem namespaces hipotéticos que não estejam nos artefatos.
+No item 3, primeiro inclua o PNG de cada namespace existente. Em seguida,
+avalie se há evidências para dividir aplicações independentes em namespaces
+propostos. Se houver, mostre o mapeamento das aplicações e inclua um PNG para
+cada namespace proposto, identificado claramente como proposta. Não afirme que
+esses namespaces já existem nem que foram criados no cluster.
 
 Foque em:
 - Inventário do namespace e das aplicações
@@ -42,6 +45,9 @@ Visualizações (obrigatório):
 - Não use Mermaid nem diagramas ASCII.
 - Para gráficos extras, chame `render_composition_chart` ou `render_topology_diagram`
   e cole o Markdown retornado exatamente como fornecido.
+- Para cada divisão viável, chame `render_proposed_topology_diagram` com o namespace
+  de origem, o novo nome proposto e a lista de aplicações daquele grupo. Inclua o
+  Markdown retornado e identifique o diagrama como proposta.
 
 Estrutura (use estes títulos):
 1. Sumário executivo
@@ -66,9 +72,11 @@ Leave resource names, field names, identifiers, URLs, QoS classes
 
 All seven numbered items below are mandatory. Record each item in its own
 `write_report_section` section; do not stop after item 3. Before finishing, verify
-that items 1 through 7 are present in the report. Item 3 must include the
-namespace-specific PNG for every namespace found in the artifacts. Do not propose
-hypothetical namespace splits that are not represented in the artifacts.
+that items 1 through 7 are present in the report. Item 3 must first include a PNG
+for every existing namespace. Then assess whether the evidence
+supports splitting independent applications into proposed namespaces. If so, show
+the application mapping and include a PNG for each proposed namespace, clearly
+labelled as a proposal. Do not claim these namespaces exist or were created.
 
 Focus on:
 - Namespace and application inventory
@@ -92,6 +100,9 @@ Visualizations (mandatory):
 - Do not use Mermaid or ASCII diagrams.
 - For extra charts, call `render_composition_chart` or `render_topology_diagram`
   and paste the returned Markdown exactly as provided.
+- For each viable split, call `render_proposed_topology_diagram` with the source
+  namespace, proposed name, and applications in that group. Include its returned
+  Markdown and label the diagram as a proposal.
 
 Structure (use these titles):
 1. Executive summary
@@ -118,8 +129,11 @@ Los siete elementos numerados siguientes son obligatorios. Registra cada element
 en su propia sección con `write_report_section`; no termines el análisis después
 del elemento 3. Antes de finalizar, comprueba que los elementos 1 a 7 estén en el
 informe. El elemento 3 debe incluir el PNG específico de cada espacio de nombres
-encontrado en los artefactos. No propongas divisiones ni espacios de nombres
-hipotéticos que no aparezcan en los artefactos.
+encontrado en los artefactos. Después, evalúa si hay evidencias para dividir
+aplicaciones independientes en espacios de nombres propuestos. Si las hay, muestra
+la asignación de aplicaciones e incluye un PNG para cada espacio propuesto,
+claramente identificado como propuesta. No afirmes que esos espacios ya existen
+ni que se hayan creado en el clúster.
 
 Céntrate en:
 - Inventario del espacio de nombres y de las aplicaciones
@@ -142,6 +156,9 @@ Visualizaciones (obligatorio):
 - No uses Mermaid ni diagramas ASCII.
 - Para gráficos adicionales, llama a `render_composition_chart` o `render_topology_diagram`
   y pega el Markdown devuelto exactamente como se proporciona.
+- Para cada división viable, llama a `render_proposed_topology_diagram` con el espacio
+  de origen, el nombre propuesto y las aplicaciones del grupo. Incluye el Markdown
+  devuelto e identifica el diagrama como propuesta.
 
 Estructura (usa estos títulos):
 1. Resumen ejecutivo
@@ -168,8 +185,11 @@ Tutti e sette gli elementi numerati seguenti sono obbligatori. Registra ogni
 elemento in una sezione separata con `write_report_section`; non terminare l'analisi
 dopo l'elemento 3. Prima di concludere, verifica che gli elementi da 1 a 7 siano
 presenti nel report. L'elemento 3 deve includere il PNG specifico di ogni spazio
-dei nomi trovato negli artefatti. Non proporre suddivisioni o spazi dei nomi
-ipotetici non presenti negli artefatti.
+dei nomi esistente. Poi valuta se gli artefatti giustificano la suddivisione di
+applicazioni indipendenti in spazi dei nomi proposti. In tal caso, mostra la
+mappatura delle applicazioni e includi un PNG per ogni spazio proposto,
+chiaramente indicato come proposta. Non dichiarare che questi spazi esistono o
+sono stati creati nel cluster.
 
 Concentrati su:
 - Inventario dello spazio dei nomi e delle applicazioni
@@ -192,6 +212,9 @@ Visualizzazioni (obbligatorio):
 - Non usare Mermaid né diagrammi ASCII.
 - Per grafici aggiuntivi, chiama `render_composition_chart` o `render_topology_diagram`
   e incolla il Markdown restituito esattamente come fornito.
+- Per ogni suddivisione praticabile, chiama `render_proposed_topology_diagram` con lo
+  spazio di origine, il nome proposto e le applicazioni del gruppo. Includi il Markdown
+  restituito e indica il diagramma come proposta.
 
 Struttura (usa questi titoli):
 1. Riepilogo esecutivo
@@ -219,8 +242,9 @@ Grave o relatório exatamente em:
 
 Não termine após o item 3. Antes de responder, confira se todos os oito itens
 numerados e suas subseções foram executados e incluídos no arquivo. No item 3,
-inclua o diagrama PNG de cada namespace encontrado nos artefatos, sem propor
-divisões hipotéticas.
+inclua primeiro o PNG de cada namespace existente. Depois, avalie divisões viáveis
+com base em aplicações independentes; se houver, mostre o mapeamento e gere um PNG
+para cada namespace proposto, identificado como proposta. Não afirme que foi criado.
 
 O arquivo deve ser fácil de entender por humanos e conter estas seções:
 
@@ -239,6 +263,9 @@ O arquivo deve ser fácil de entender por humanos e conter estas seções:
    - Baseada em Deployments, Services, Routes e ConfigMaps
    - Não use Mermaid. Incorpore os blocos Markdown de `list_visualizations` com PNG
      já embutidos como `data:image/png;base64,...` (nunca use paths `./report_assets/`)
+   - Para cada divisão viável, use `render_proposed_topology_diagram` com o namespace
+     de origem, o novo nome proposto e a lista de aplicações daquele grupo. Inclua o
+     Markdown retornado e identifique o diagrama como proposta.
 4. Recursos de CPU e memória
    - 4.1 Lista por aplicação (requests/limits) **com coluna QoS** e **legenda QoS abaixo da tabela** (Guaranteed / Burstable / BestEffort)
    - Sumário do namespace
@@ -280,8 +307,10 @@ Write the report exactly to:
 
 Do not stop after item 3. Before replying, verify that all eight numbered items
 and their subsections have been completed and included in the file. Item 3 must
-include a topology PNG for every namespace found in the artifacts; do not propose
-hypothetical namespace splits.
+first include a topology PNG for every existing namespace. Then assess viable
+evidence-based splits of independent applications; show the mapping and include a
+PNG for every proposed namespace, clearly labelled as a proposal. Do not claim it
+was created.
 
 The file must be easy for humans to read and contain these sections:
 
@@ -300,6 +329,9 @@ The file must be easy for humans to read and contain these sections:
    - Based on Deployments, Services, Routes, and ConfigMaps
    - Do not use Mermaid. Embed the `list_visualizations` Markdown blocks with PNG
      already embedded as `data:image/png;base64,...` (never use `./report_assets/` paths)
+   - For each viable split, call `render_proposed_topology_diagram` with the source
+     namespace, proposed name, and applications in that group. Include its returned
+     Markdown and label the diagram as a proposal.
 4. CPU and memory resources
    - 4.1 Per-application list (requests/limits) **with a QoS column** and a **QoS legend below the table** (Guaranteed / Burstable / BestEffort)
    - Namespace summary
@@ -340,8 +372,11 @@ Escribe el informe exactamente en:
 
 No termines después del elemento 3. Antes de responder, comprueba que los ocho
 elementos numerados y sus subsecciones se hayan completado e incluido en el
-archivo. El elemento 3 debe incluir un PNG de topología para cada espacio de
-nombres encontrado en los artefactos; no propongas divisiones hipotéticas.
+archivo. El elemento 3 debe incluir primero un PNG de topología para cada espacio
+de nombres existente. Después, evalúa divisiones viables basadas en aplicaciones
+independientes; si las hay, muestra la asignación e incluye un PNG para cada
+espacio propuesto, claramente identificado como propuesta. No afirmes que se ha
+creado.
 
 El archivo debe ser fácil de entender y contener estas secciones:
 
@@ -360,6 +395,9 @@ El archivo debe ser fácil de entender y contener estas secciones:
    - Basada en Deployments, Services, Routes y ConfigMaps
    - No uses Mermaid. Incorpora los bloques Markdown de `list_visualizations` con PNG
      ya incrustados como `data:image/png;base64,...` (nunca uses rutas `./report_assets/`)
+   - Para cada división viable, llama a `render_proposed_topology_diagram` con el espacio
+     de origen, el nombre propuesto y las aplicaciones del grupo. Incluye el Markdown
+     devuelto e identifica el diagrama como propuesta.
 4. Recursos de CPU y memoria
    - 4.1 Lista por aplicación (solicitudes/límites) **con columna QoS** y **leyenda QoS bajo la tabla** (Guaranteed / Burstable / BestEffort)
    - Resumen del espacio de nombres
@@ -400,8 +438,10 @@ Scrivi il report esattamente in:
 
 Non terminare dopo l'elemento 3. Prima di rispondere, verifica che tutti gli otto
 elementi numerati e le relative sottosezioni siano stati completati e inclusi nel
-file. L'elemento 3 deve includere un PNG della topologia per ogni spazio dei nomi
-trovato negli artefatti; non proporre suddivisioni ipotetiche.
+file. L'elemento 3 deve includere prima un PNG per ogni spazio dei nomi esistente.
+Poi valuta suddivisioni praticabili basate su applicazioni indipendenti; se sono
+giustificate, mostra la mappatura e includi un PNG per ogni spazio proposto,
+chiaramente indicato come proposta. Non dichiarare che sia stato creato.
 
 Il file deve essere facile da capire e contenere queste sezioni:
 
@@ -420,6 +460,9 @@ Il file deve essere facile da capire e contenere queste sezioni:
    - Basata su Deployment, Service, Route e ConfigMap
    - Non usare Mermaid. Incorpora i blocchi Markdown di `list_visualizations` con PNG
      già incorporati come `data:image/png;base64,...` (non usare mai percorsi `./report_assets/`)
+   - Per ogni suddivisione praticabile, chiama `render_proposed_topology_diagram` con lo
+     spazio di origine, il nome proposto e le applicazioni del gruppo. Includi il Markdown
+     restituito e indica il diagramma come proposta.
 4. Risorse di CPU e memoria
    - 4.1 Elenco per applicazione (richieste/limiti) **con colonna QoS** e **legenda QoS sotto la tabella** (Guaranteed / Burstable / BestEffort)
    - Riepilogo dello spazio dei nomi

@@ -9,6 +9,11 @@ import time
 from pathlib import Path
 from typing import Any
 
+from agent.analysis.discovery import discover_namespaces
+from agent.analysis.manifest_inventory import (
+    analyze_manifest_inventory,
+    render_manifest_inventory_md,
+)
 from agent.config import Settings
 from agent.i18n import t
 from agent.llm import LLMClient
@@ -31,7 +36,12 @@ def _initial_inventory(artifacts_dir: Path, max_file_chars: int) -> str:
     list_tool = next(
         t for t in build_filesystem_tools(artifacts_dir, max_file_chars) if t.name == "list_artifacts"
     )
-    return list_tool.run(path=".")
+    artifacts = list_tool.run(path=".")
+    manifest_inventory = "\n\n".join(
+        render_manifest_inventory_md(ns.name, analyze_manifest_inventory(ns))
+        for ns in discover_namespaces(artifacts_dir)
+    )
+    return f"{artifacts}\n\n{manifest_inventory}"
 
 
 def _message_content(message: Any) -> str:

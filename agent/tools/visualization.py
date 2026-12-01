@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
-from agent.analysis.discovery import discover_namespaces
-from agent.analysis.topology import analyze_topology
+from agent.analysis.discovery import NamespaceArtifacts, discover_namespaces, list_apps
+from agent.analysis.topology import analyze_topology, topology_for_applications
 from agent.i18n import t
 from agent.tools.base import FunctionTool, object_schema
 from agent.visualization.pregenerate import (
@@ -48,6 +49,54 @@ def build_visualization_tools(
             topo,
         )
         return f"Engine: {engine}\n\n{markdown}"
+
+    def render_proposed_topology_diagram(
+        source_namespace: str,
+        proposed_namespace: str,
+        applications: list[str],
+    ) -> str:
+        if not re.fullmatch(r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?", proposed_namespace):
+            return t("tool.split_invalid_namespace", namespace=proposed_namespace)
+
+        namespaces = {ns.name: ns for ns in discover_namespaces(artifacts_dir)}
+        source = namespaces.get(source_namespace)
+        if source is None:
+            available = ", ".join(sorted(namespaces)) or t("tool.none")
+            return t("tool.ns_missing", namespace=source_namespace, available=available)
+        if proposed_namespace in namespaces:
+            return t("tool.split_namespace_exists", namespace=proposed_namespace)
+
+        selected = set(applications)
+        if not selected:
+            return t("tool.split_no_apps")
+        available_apps = set(list_apps(source))
+        unknown_apps = sorted(selected - available_apps)
+        if unknown_apps:
+            return t(
+                "tool.split_apps_missing",
+                applications=", ".join(unknown_apps),
+                available=", ".join(sorted(available_apps)) or t("tool.none"),
+            )
+
+        topology, external_dependencies = topology_for_applications(
+            analyze_topology(source),
+            selected,
+        )
+        proposed = NamespaceArtifacts(name=proposed_namespace, root=source.root)
+        markdown, engine = assets.render_topology(
+            f"proposed_{source_namespace}_{proposed_namespace}_topology",
+            t("viz.title_proposed_architecture", namespace=proposed_namespace),
+            proposed,
+            topology,
+        )
+        result = f"Engine: {engine}\n\n{markdown}"
+        if external_dependencies:
+            dependencies = ", ".join(
+                f"{source_app} → {target_app}"
+                for source_app, target_app in external_dependencies
+            )
+            result += f"\n\n{t('tool.split_external_dependencies', dependencies=dependencies)}"
+        return result
 
     def regenerate_visualizations() -> str:
         nonlocal catalog
@@ -109,6 +158,32 @@ def build_visualization_tools(
                 required=["namespace"],
             ),
             handler=render_topology_diagram,
+        ),
+        FunctionTool(
+            name="render_proposed_topology_diagram",
+            description=(
+                "Gera PNG de uma divisão proposta, filtrada pelos nomes das aplicações "
+                "do namespace de origem. Use apenas grupos sustentados pelos manifests."
+            ),
+            parameters=object_schema(
+                {
+                    "source_namespace": {
+                        "type": "string",
+                        "description": "Namespace existente nos artefatos",
+                    },
+                    "proposed_namespace": {
+                        "type": "string",
+                        "description": "Nome DNS válido do namespace proposto",
+                    },
+                    "applications": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Aplicações existentes que compõem a proposta",
+                    },
+                },
+                required=["source_namespace", "proposed_namespace", "applications"],
+            ),
+            handler=render_proposed_topology_diagram,
         ),
         FunctionTool(
             name="regenerate_visualizations",

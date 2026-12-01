@@ -223,6 +223,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "Arquitectura inversa — {namespace}",
         "Architettura inversa — {namespace}",
     ),
+    "viz.title_proposed_architecture": msg(
+        "Arquitetura proposta — {namespace}",
+        "Proposed architecture — {namespace}",
+        "Arquitectura propuesta — {namespace}",
+        "Architettura proposta — {namespace}",
+    ),
     "viz.title_memory": msg(
         "Memória limits (Mi) por aplicação",
         "Memory limits (Mi) by application",
@@ -269,6 +275,36 @@ MESSAGES: dict[str, dict[str, str]] = {
         "No se encontró el espacio de nombres '{namespace}'. Disponibles: {available}",
         "Spazio dei nomi '{namespace}' non trovato. Disponibili: {available}",
     ),
+    "tool.split_invalid_namespace": msg(
+        "Nome de namespace proposto inválido: '{namespace}'. Use um nome DNS válido.",
+        "Invalid proposed namespace name: '{namespace}'. Use a valid DNS name.",
+        "Nombre de espacio de nombres propuesto no válido: '{namespace}'. Use un nombre DNS válido.",
+        "Nome dello spazio dei nomi proposto non valido: '{namespace}'. Usare un nome DNS valido.",
+    ),
+    "tool.split_namespace_exists": msg(
+        "O namespace '{namespace}' já existe nos artefatos; use o diagrama existente.",
+        "Namespace '{namespace}' already exists in the artifacts; use its existing diagram.",
+        "El espacio de nombres '{namespace}' ya existe en los artefactos; use su diagrama existente.",
+        "Lo spazio dei nomi '{namespace}' esiste già negli artefatti; usare il diagramma esistente.",
+    ),
+    "tool.split_no_apps": msg(
+        "Informe pelo menos uma aplicação para o namespace proposto.",
+        "Provide at least one application for the proposed namespace.",
+        "Indique al menos una aplicación para el espacio de nombres propuesto.",
+        "Indicare almeno un'applicazione per lo spazio dei nomi proposto.",
+    ),
+    "tool.split_apps_missing": msg(
+        "Aplicações não encontradas: {applications}. Disponíveis: {available}",
+        "Applications not found: {applications}. Available: {available}",
+        "Aplicaciones no encontradas: {applications}. Disponibles: {available}",
+        "Applicazioni non trovate: {applications}. Disponibili: {available}",
+    ),
+    "tool.split_external_dependencies": msg(
+        "Dependências de aplicações fora do grupo proposto: {dependencies}",
+        "Dependencies on applications outside the proposed group: {dependencies}",
+        "Dependencias de aplicaciones fuera del grupo propuesto: {dependencies}",
+        "Dipendenze da applicazioni esterne al gruppo proposto: {dependencies}",
+    ),
     "tool.none": msg("(nenhum)", "(none)", "(ninguno)", "(nessuno)"),
     "tool.regenerated": msg(
         "Visualizações regeneradas para {count} namespace(s).",
@@ -293,6 +329,46 @@ MESSAGES: dict[str, dict[str, str]] = {
         "Initial inventory:",
         "Inventario inicial:",
         "Inventario iniziale:",
+    ),
+    "prompt.recursive_manifest_inventory": msg(
+        "Inventário recursivo de todos os manifests YAML/YML. Considere todos os "
+        "tipos listados na análise; não ignore tipos fora das categorias usuais. "
+        "Valores de Secrets não são incluídos.",
+        "Recursive inventory of all YAML/YML manifests. Consider every listed type "
+        "in the assessment; do not ignore types outside the usual categories. "
+        "Secret values are not included.",
+        "Inventario recursivo de todos los manifiestos YAML/YML. Considere todos los "
+        "tipos enumerados en la evaluación; no ignore los tipos fuera de las categorías "
+        "habituales. No se incluyen valores de Secrets.",
+        "Inventario ricorsivo di tutti i manifest YAML/YML. Considerare tutti i tipi "
+        "elencati nella valutazione; non ignorare i tipi fuori dalle categorie usuali. "
+        "I valori dei Secret non sono inclusi.",
+    ),
+    "manifest.inventory_heading": msg(
+        "Inventário recursivo de manifests — {namespace}",
+        "Recursive manifest inventory — {namespace}",
+        "Inventario recursivo de manifiestos — {namespace}",
+        "Inventario ricorsivo dei manifest — {namespace}",
+    ),
+    "manifest.inventory_summary": msg(
+        "**{files}** arquivos YAML/YML encontrados recursivamente; "
+        "**{documents}** documentos reconhecidos; erros de leitura/parsing: **{errors}**.",
+        "**{files}** YAML/YML files found recursively; **{documents}** recognized "
+        "documents; read/parse errors: **{errors}**.",
+        "**{files}** archivos YAML/YML encontrados recursivamente; "
+        "**{documents}** documentos reconocidos; errores de lectura/análisis: **{errors}**.",
+        "**{files}** file YAML/YML trovati ricorsivamente; **{documents}** documenti "
+        "riconosciuti; errori di lettura/analisi: **{errors}**.",
+    ),
+    "manifest.kind_header": msg(
+        "Tipo de recurso",
+        "Resource kind",
+        "Tipo de recurso",
+        "Tipo di risorsa",
+    ),
+    "manifest.count_header": msg("Documentos", "Documents", "Documentos", "Documenti"),
+    "manifest.unknown_kind": msg(
+        "(sem tipo)", "(no kind)", "(sin tipo)", "(senza tipo)"
     ),
     "prompt.user_closing": msg(
         "Analise os artefatos, use as ferramentas conforme necessário e monte o relatório "

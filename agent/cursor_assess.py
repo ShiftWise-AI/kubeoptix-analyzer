@@ -44,6 +44,11 @@ def run_cursor_assessment(
         ) from exc
 
     from agent.local_analyze import resolve_report_path
+    from agent.analysis.discovery import discover_namespaces
+    from agent.analysis.manifest_inventory import (
+        analyze_manifest_inventory,
+        render_manifest_inventory_md,
+    )
     from agent.i18n import t
     from agent.prompts import build_cursor_prompt
     from agent.report_sections import (
@@ -86,6 +91,14 @@ def run_cursor_assessment(
     progress_path = os.getenv("KUBEOPTIX_PROGRESS_FILE", "").strip()
     _initialize_progress_file(progress_path)
     prompt = build_cursor_prompt(str(out), progress_path=progress_path)
+    manifest_inventory = "\n\n".join(
+        render_manifest_inventory_md(ns.name, analyze_manifest_inventory(ns))
+        for ns in discover_namespaces(artifacts_dir)
+    )
+    prompt = (
+        f"{prompt}\n\n{t('prompt.recursive_manifest_inventory')}\n\n"
+        f"{manifest_inventory}"
+    )
     if viz_catalog.strip():
         prompt = f"{prompt}\n\n{t('viz.cursor_note')}\n\n{viz_catalog}\n"
 

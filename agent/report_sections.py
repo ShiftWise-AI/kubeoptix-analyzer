@@ -44,7 +44,7 @@ def _section_matches(title: str, body: str, key: str) -> bool:
     candidates.extend(
         line.strip()
         for line in body.splitlines()
-        if re.match(r"^\s{0,3}(?:#{1,6}\s+|\d+[.)]\s+)", line)
+        if re.match(r"^\s{0,3}#{1,2}\s+", line)
     )
     for candidate in candidates:
         normalized = _normalize_heading(candidate)
@@ -83,7 +83,7 @@ def find_report_section(
 def markdown_report_section_body(content: str, key: str) -> str | None:
     """Return a Markdown section body, bounded by the next heading at its level."""
     lines = content.splitlines()
-    heading_pattern = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+    heading_pattern = re.compile(r"^(#{1,2})\s+(.+?)\s*$")
     for index, line in enumerate(lines):
         match = heading_pattern.match(line)
         if match is None or not _section_matches(match.group(2), "", key):
@@ -105,7 +105,7 @@ def markdown_report_section_body(content: str, key: str) -> str | None:
 def append_to_markdown_report_section(content: str, key: str, block: str) -> str:
     """Append a Markdown block inside a required section, if that section exists."""
     lines = content.splitlines()
-    heading_pattern = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+    heading_pattern = re.compile(r"^(#{1,2})\s+(.+?)\s*$")
     for index, line in enumerate(lines):
         match = heading_pattern.match(line)
         if match is None or not _section_matches(match.group(2), "", key):

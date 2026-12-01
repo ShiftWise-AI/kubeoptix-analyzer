@@ -15,6 +15,7 @@ from agent.cursor_assess import run_cursor_assessment
 from agent.i18n import clear_report_language, set_report_language, t
 from agent.report_sections import (
     CURSOR_REQUIRED_SECTION_KEYS,
+    REQUIRED_SECTION_KEYS,
     missing_required_sections,
 )
 from agent.tools.base import FunctionTool
@@ -77,6 +78,36 @@ class ReportCompletionTests(unittest.TestCase):
                 required_keys=CURSOR_REQUIRED_SECTION_KEYS,
             ),
             [],
+        )
+
+    def test_summary_outline_does_not_count_as_completed_sections(self) -> None:
+        report = """\
+# Resultado da análise
+
+### Conteúdo
+1. Sumário executivo
+2. Inventário do namespace / aplicações
+3. Arquitetura reversa (com diagrama de topologia)
+4. Recursos de CPU e memória
+5. Observabilidade
+6. ConfigMaps e dados sensíveis
+7. Plano de ação
+8. Referências
+
+### Destaques
+Resumo curto sem as seções detalhadas.
+"""
+
+        self.assertEqual(
+            missing_required_sections([("", report)]),
+            list(REQUIRED_SECTION_KEYS),
+        )
+        self.assertEqual(
+            missing_required_sections(
+                [("", report)],
+                required_keys=CURSOR_REQUIRED_SECTION_KEYS,
+            ),
+            list(CURSOR_REQUIRED_SECTION_KEYS),
         )
 
     def test_completion_messages_follow_report_language(self) -> None:
@@ -181,9 +212,17 @@ class ReportCompletionTests(unittest.TestCase):
             output = root / "report.md"
             assets = ReportAssets(root / "assets")
             calls = 0
+            prompts: list[str] = []
+            nested_manifests = artifacts / "resources" / "other" / "nested"
+            nested_manifests.mkdir(parents=True)
+            (nested_manifests / "custom-resource.yaml").write_text(
+                "apiVersion: example.io/v1\nkind: CustomResource\nmetadata:\n  name: sample\n",
+                encoding="utf-8",
+            )
 
             def prompt(prompt_text, options):
-                _ = (prompt_text, options)
+                _ = options
+                prompts.append(prompt_text)
                 nonlocal calls
                 calls += 1
                 if calls == 1:
@@ -214,6 +253,8 @@ class ReportCompletionTests(unittest.TestCase):
                 result = run_cursor_assessment(artifacts, output)
 
             self.assertEqual(calls, 2)
+            self.assertIn("CustomResource", prompts[0])
+            self.assertIn(t("prompt.recursive_manifest_inventory"), prompts[0])
             report = result.read_text(encoding="utf-8")
             self.assertEqual(
                 missing_required_sections(
