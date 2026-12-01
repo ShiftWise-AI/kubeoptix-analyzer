@@ -383,6 +383,12 @@ The installation flow in `install.sh` performs a two-phase deployment:
 1. Deploy build resources and trigger the OpenShift image build.
 2. Deploy the runtime workload and verify the service is healthy.
 
+After rollout, the Service `/health` check retries up to 12 times, with a
+10-second timeout per request and a 5-second delay between failed attempts.
+This allows Service endpoints to become available without treating a transient
+proxy failure as an installation failure. If all attempts fail, installation
+still exits with an error and does not run post-install cleanup.
+
 ## Troubleshooting
 
 - If the artifact directory is missing or malformed, the analyzer exits with a clear path error.
