@@ -112,7 +112,10 @@ def run_cursor_assessment(
     options = AgentOptions(
         api_key=api_key,
         model=model,
-        local=LocalAgentOptions(cwd=str(artifacts_dir)),
+        local=LocalAgentOptions(
+            cwd=str(artifacts_dir),
+            dirs=[str(out.parent)],
+        ),
     )
     result = Agent.prompt(prompt, options)
 

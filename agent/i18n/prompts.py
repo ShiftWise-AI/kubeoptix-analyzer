@@ -239,6 +239,8 @@ inalterados nomes técnicos, campos, identificadores, URLs e valores de API.
 
 Grave o relatório exatamente em:
 {report_path}
+Esse caminho completo é obrigatório. Não o substitua por um `report.md` genérico
+no diretório de trabalho; salve o arquivo completo no destino acima.
 
 Não termine após o item 3. Antes de responder, confira se todos os oito itens
 numerados e suas subseções foram executados e incluídos no arquivo. No item 3,
@@ -304,6 +306,8 @@ names, fields, identifiers, URLs, and API values unchanged.
 
 Write the report exactly to:
 {report_path}
+This full path is mandatory. Do not replace it with a generic `report.md` in the
+working directory; save the complete file at the destination above.
 
 Do not stop after item 3. Before replying, verify that all eight numbered items
 and their subsections have been completed and included in the file. Item 3 must
@@ -369,6 +373,8 @@ los nombres técnicos, campos, identificadores, URL y valores de API.
 
 Escribe el informe exactamente en:
 {report_path}
+Esta ruta completa es obligatoria. No la sustituyas por un `report.md` genérico
+en el directorio de trabajo; guarda el archivo completo en el destino indicado.
 
 No termines después del elemento 3. Antes de responder, comprueba que los ocho
 elementos numerados y sus subsecciones se hayan completado e incluido en el
@@ -435,6 +441,8 @@ nomi tecnici, campi, identificatori, URL e valori delle API.
 
 Scrivi il report esattamente in:
 {report_path}
+Questo percorso completo è obbligatorio. Non sostituirlo con un `report.md`
+generico nella directory di lavoro; salva il file completo nella destinazione indicata.
 
 Non terminare dopo l'elemento 3. Prima di rispondere, verifica che tutti gli otto
 elementi numerati e le relative sottosezioni siano stati completati e inclusi nel

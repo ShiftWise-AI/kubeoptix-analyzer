@@ -213,6 +213,7 @@ Resumo curto sem as seções detalhadas.
             assets = ReportAssets(root / "assets")
             calls = 0
             prompts: list[str] = []
+            call_options: list[dict] = []
             nested_manifests = artifacts / "resources" / "other" / "nested"
             nested_manifests.mkdir(parents=True)
             (nested_manifests / "custom-resource.yaml").write_text(
@@ -221,8 +222,8 @@ Resumo curto sem as seções detalhadas.
             )
 
             def prompt(prompt_text, options):
-                _ = options
                 prompts.append(prompt_text)
+                call_options.append(options)
                 nonlocal calls
                 calls += 1
                 if calls == 1:
@@ -255,6 +256,11 @@ Resumo curto sem as seções detalhadas.
             self.assertEqual(calls, 2)
             self.assertIn("CustomResource", prompts[0])
             self.assertIn(t("prompt.recursive_manifest_inventory"), prompts[0])
+            self.assertIn(str(output.resolve()), prompts[0])
+            self.assertEqual(
+                call_options[0]["local"]["dirs"],
+                [str(output.parent.resolve())],
+            )
             report = result.read_text(encoding="utf-8")
             self.assertEqual(
                 missing_required_sections(
