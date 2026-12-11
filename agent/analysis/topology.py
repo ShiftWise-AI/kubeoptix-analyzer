@@ -120,6 +120,39 @@ def analyze_topology(ns: NamespaceArtifacts) -> TopologyResult:
     return result
 
 
+def topology_for_applications(
+    topology: TopologyResult,
+    applications: set[str],
+) -> tuple[TopologyResult, list[tuple[str, str]]]:
+    external_dependencies = sorted(
+        (source, target)
+        for source, target in topology.http_deps
+        if source in applications and target not in applications
+    )
+    result = TopologyResult(
+        apps=sorted(applications),
+        routes=[route for route in topology.routes if route.get("app") in applications],
+        services=[
+            service
+            for service in topology.services
+            if service.get("target") in applications
+            or service.get("app") in applications
+        ],
+        http_deps=[
+            (source, target)
+            for source, target in topology.http_deps
+            if source in applications
+        ],
+        config_refs=[
+            (app, reference)
+            for app, reference in topology.config_refs
+            if app in applications
+        ],
+    )
+    result.human_summary = _human_summary(result)
+    return result, external_dependencies
+
+
 def _human_summary(topo: TopologyResult) -> list[str]:
     lines: list[str] = []
     if topo.routes:

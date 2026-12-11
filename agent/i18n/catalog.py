@@ -41,34 +41,41 @@ MESSAGES: dict[str, dict[str, str]] = {
         "_Gráfico no disponible (recursos no configurados)._",
         "_Grafico non disponibile (asset non configurati)._",
     ),
-    "diagram.user": msg(
-        "Usuário / Internet",
-        "User / Internet",
-        "Usuario / Internet",
-        "Utente / Internet",
-    ),
-    "diagram.calls": msg("chama", "calls", "llama", "chiama"),
     "diagram.kube": msg(
         "_Diagrama gerado a partir dos manifests YAML do namespace (KubeDiagrams)._",
         "_Diagram generated from the namespace YAML manifests (KubeDiagrams)._",
         "_Diagrama generado a partir de los manifiestos YAML del espacio de nombres (KubeDiagrams)._",
         "_Diagramma generato dai manifest YAML dello spazio dei nomi (KubeDiagrams)._",
     ),
-    "diagram.matplotlib": msg(
-        "_Diagrama simplificado gerado localmente (matplotlib). "
-        "Para diagrama completo de arquitetura, instale `kube-diagrams` e Graphviz `dot`._",
-        "_Simplified diagram generated locally (matplotlib). "
-        "For a full architecture diagram, install `kube-diagrams` and Graphviz `dot`._",
-        "_Diagrama simplificado generado en local (matplotlib). "
-        "Para un diagrama de arquitectura completo, instale `kube-diagrams` y Graphviz `dot`._",
-        "_Diagramma semplificato generato in locale (matplotlib). "
-        "Per un diagramma di architettura completo, installare `kube-diagrams` e Graphviz `dot`._",
-    ),
     "diagram.unavailable": msg(
-        "_Diagrama indisponível (assets não configurados)._",
-        "_Diagram unavailable (assets are not configured)._",
-        "_Diagrama no disponible (recursos no configurados)._",
-        "_Diagramma non disponibile (asset non configurati)._",
+        "_Não foi possível gerar o diagrama a partir dos manifests YAML disponíveis._",
+        "_The diagram could not be generated from the available YAML manifests._",
+        "_No se pudo generar el diagrama a partir de los manifiestos YAML disponibles._",
+        "_Impossibile generare il diagramma dai manifest YAML disponibili._",
+    ),
+    "diagram.fallback": msg(
+        "_Diagrama de topologia gerado a partir das relações identificáveis nos artefatos._",
+        "_Topology diagram generated from relationships identifiable in the artifacts._",
+        "_Diagrama de topología generado a partir de las relaciones identificables en los artefactos._",
+        "_Diagramma della topologia generato dalle relazioni identificabili negli artefatti._",
+    ),
+    "diagram.external_user": msg(
+        "Usuário externo",
+        "External user",
+        "Usuario externo",
+        "Utente esterno",
+    ),
+    "diagram.namespace_node": msg(
+        "Namespace {namespace}",
+        "Namespace {namespace}",
+        "Espacio de nombres {namespace}",
+        "Spazio dei nomi {namespace}",
+    ),
+    "diagram.namespace_empty": msg(
+        "Nenhum componente identificável",
+        "No identifiable components",
+        "No se identificaron componentes",
+        "Nessun componente identificabile",
     ),
     "report.title": msg(
         "# Relatório de assessment OpenShift",
@@ -117,6 +124,50 @@ MESSAGES: dict[str, dict[str, str]] = {
         "The agent reached the iteration limit before finishing the analysis.",
         "El agente alcanzó el límite de iteraciones antes de concluir el análisis.",
         "L'agente ha raggiunto il limite di iterazioni prima di completare l'analisi.",
+    ),
+    "report.incomplete_missing": msg(
+        "Seções obrigatórias pendentes: {sections}.",
+        "Missing required sections: {sections}.",
+        "Secciones obligatorias pendientes: {sections}.",
+        "Sezioni obbligatorie mancanti: {sections}.",
+    ),
+    "report.incomplete_error": msg(
+        "Análise incompleta; faltam seções obrigatórias: {sections}. "
+        "Relatório parcial: {path}",
+        "Assessment incomplete; required sections are missing: {sections}. "
+        "Partial report: {path}",
+        "Evaluación incompleta; faltan secciones obligatorias: {sections}. "
+        "Informe parcial: {path}",
+        "Valutazione incompleta; mancano sezioni obbligatorie: {sections}. "
+        "Report parziale: {path}",
+    ),
+    "assessment.stopped_missing": msg(
+        "Análise interrompida antes do registro das seções obrigatórias: {sections}.",
+        "Assessment stopped before required sections were recorded: {sections}.",
+        "La evaluación se detuvo antes de registrar las secciones obligatorias: {sections}.",
+        "La valutazione si è interrotta prima di registrare le sezioni obbligatorie: {sections}.",
+    ),
+    "assessment.iteration_limit": msg(
+        "Limite de iterações atingido antes de registrar todas as seções obrigatórias.",
+        "Iteration limit reached before all required sections were recorded.",
+        "Se alcanzó el límite de iteraciones antes de registrar todas las secciones obligatorias.",
+        "Limite di iterazioni raggiunto prima di registrare tutte le sezioni obbligatorie.",
+    ),
+    "assessment.cursor_continuing": msg(
+        "Continuando a análise; seções pendentes: {sections}",
+        "Continuing assessment; missing sections: {sections}",
+        "Continuando la evaluación; secciones pendientes: {sections}",
+        "Valutazione in continuazione; sezioni mancanti: {sections}",
+    ),
+    "assessment.cursor_incomplete": msg(
+        "Análise via Cursor incompleta após {attempts} tentativas de continuação. "
+        "Seções pendentes: {sections}. Relatório parcial: {path}",
+        "Cursor assessment remains incomplete after {attempts} continuation attempts. "
+        "Missing sections: {sections}. Partial report: {path}",
+        "La evaluación de Cursor sigue incompleta después de {attempts} intentos de continuación. "
+        "Secciones pendientes: {sections}. Informe parcial: {path}",
+        "La valutazione Cursor è ancora incompleta dopo {attempts} tentativi di continuazione. "
+        "Sezioni mancanti: {sections}. Report parziale: {path}",
     ),
     "viz.none": msg(
         "Nenhuma visualização foi gerada (nenhum namespace encontrado).",
@@ -172,6 +223,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "Arquitectura inversa — {namespace}",
         "Architettura inversa — {namespace}",
     ),
+    "viz.title_proposed_architecture": msg(
+        "Arquitetura proposta — {namespace}",
+        "Proposed architecture — {namespace}",
+        "Arquitectura propuesta — {namespace}",
+        "Architettura proposta — {namespace}",
+    ),
     "viz.title_memory": msg(
         "Memória limits (Mi) por aplicação",
         "Memory limits (Mi) by application",
@@ -218,6 +275,36 @@ MESSAGES: dict[str, dict[str, str]] = {
         "No se encontró el espacio de nombres '{namespace}'. Disponibles: {available}",
         "Spazio dei nomi '{namespace}' non trovato. Disponibili: {available}",
     ),
+    "tool.split_invalid_namespace": msg(
+        "Nome de namespace proposto inválido: '{namespace}'. Use um nome DNS válido.",
+        "Invalid proposed namespace name: '{namespace}'. Use a valid DNS name.",
+        "Nombre de espacio de nombres propuesto no válido: '{namespace}'. Use un nombre DNS válido.",
+        "Nome dello spazio dei nomi proposto non valido: '{namespace}'. Usare un nome DNS valido.",
+    ),
+    "tool.split_namespace_exists": msg(
+        "O namespace '{namespace}' já existe nos artefatos; use o diagrama existente.",
+        "Namespace '{namespace}' already exists in the artifacts; use its existing diagram.",
+        "El espacio de nombres '{namespace}' ya existe en los artefactos; use su diagrama existente.",
+        "Lo spazio dei nomi '{namespace}' esiste già negli artefatti; usare il diagramma esistente.",
+    ),
+    "tool.split_no_apps": msg(
+        "Informe pelo menos uma aplicação para o namespace proposto.",
+        "Provide at least one application for the proposed namespace.",
+        "Indique al menos una aplicación para el espacio de nombres propuesto.",
+        "Indicare almeno un'applicazione per lo spazio dei nomi proposto.",
+    ),
+    "tool.split_apps_missing": msg(
+        "Aplicações não encontradas: {applications}. Disponíveis: {available}",
+        "Applications not found: {applications}. Available: {available}",
+        "Aplicaciones no encontradas: {applications}. Disponibles: {available}",
+        "Applicazioni non trovate: {applications}. Disponibili: {available}",
+    ),
+    "tool.split_external_dependencies": msg(
+        "Dependências de aplicações fora do grupo proposto: {dependencies}",
+        "Dependencies on applications outside the proposed group: {dependencies}",
+        "Dependencias de aplicaciones fuera del grupo propuesto: {dependencies}",
+        "Dipendenze da applicazioni esterne al gruppo proposto: {dependencies}",
+    ),
     "tool.none": msg("(nenhum)", "(none)", "(ninguno)", "(nessuno)"),
     "tool.regenerated": msg(
         "Visualizações regeneradas para {count} namespace(s).",
@@ -242,6 +329,46 @@ MESSAGES: dict[str, dict[str, str]] = {
         "Initial inventory:",
         "Inventario inicial:",
         "Inventario iniziale:",
+    ),
+    "prompt.recursive_manifest_inventory": msg(
+        "Inventário recursivo de todos os manifests YAML/YML. Considere todos os "
+        "tipos listados na análise; não ignore tipos fora das categorias usuais. "
+        "Valores de Secrets não são incluídos.",
+        "Recursive inventory of all YAML/YML manifests. Consider every listed type "
+        "in the assessment; do not ignore types outside the usual categories. "
+        "Secret values are not included.",
+        "Inventario recursivo de todos los manifiestos YAML/YML. Considere todos los "
+        "tipos enumerados en la evaluación; no ignore los tipos fuera de las categorías "
+        "habituales. No se incluyen valores de Secrets.",
+        "Inventario ricorsivo di tutti i manifest YAML/YML. Considerare tutti i tipi "
+        "elencati nella valutazione; non ignorare i tipi fuori dalle categorie usuali. "
+        "I valori dei Secret non sono inclusi.",
+    ),
+    "manifest.inventory_heading": msg(
+        "Inventário recursivo de manifests — {namespace}",
+        "Recursive manifest inventory — {namespace}",
+        "Inventario recursivo de manifiestos — {namespace}",
+        "Inventario ricorsivo dei manifest — {namespace}",
+    ),
+    "manifest.inventory_summary": msg(
+        "**{files}** arquivos YAML/YML encontrados recursivamente; "
+        "**{documents}** documentos reconhecidos; erros de leitura/parsing: **{errors}**.",
+        "**{files}** YAML/YML files found recursively; **{documents}** recognized "
+        "documents; read/parse errors: **{errors}**.",
+        "**{files}** archivos YAML/YML encontrados recursivamente; "
+        "**{documents}** documentos reconocidos; errores de lectura/análisis: **{errors}**.",
+        "**{files}** file YAML/YML trovati ricorsivamente; **{documents}** documenti "
+        "riconosciuti; errori di lettura/analisi: **{errors}**.",
+    ),
+    "manifest.kind_header": msg(
+        "Tipo de recurso",
+        "Resource kind",
+        "Tipo de recurso",
+        "Tipo di risorsa",
+    ),
+    "manifest.count_header": msg("Documentos", "Documents", "Documentos", "Documenti"),
+    "manifest.unknown_kind": msg(
+        "(sem tipo)", "(no kind)", "(sin tipo)", "(senza tipo)"
     ),
     "prompt.user_closing": msg(
         "Analise os artefatos, use as ferramentas conforme necessário e monte o relatório "

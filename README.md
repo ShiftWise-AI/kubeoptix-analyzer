@@ -21,6 +21,7 @@ Both entry points invoke the same report-generation pipeline. The API runs one n
 - Identifies missing readiness/liveness probes, insecure routes, and common misconfigurations.
 - Scans logs for error patterns and observability gaps.
 - Generates PNG visualizations and embeds them into the Markdown report.
+- Renders a topology PNG for every discovered namespace, using KubeDiagrams and Graphviz when available and a matplotlib graph fallback otherwise; the LLM embeds these images rather than drawing them.
 - Produces a Markdown assessment report for a namespace or for all discovered namespaces.
 - Runs as a CLI or through an HTTP API in a containerized OpenShift deployment.
 
@@ -115,6 +116,10 @@ LLM_MODEL=gpt-4o-mini
 
 `SYSTEM_SETTINGS_URL` points to a service exposing `GET /system-settings`. The analyzer reads `cursorApiKey`, `cursorModel`, `llmApiKey`, `llmModel`, and `status` from its JSON response. When the URL is configured locally but unavailable, the application warns and falls back to `.env`. In a container or OpenShift, an unreachable or missing system-settings service stops startup rather than silently continuing.
 
+The API propagates the validated report-language context from `/run` to its
+assessment worker, including Markdown postprocessing. Missing or unsupported
+languages remain errors; no default language is substituted.
+
 The following runtime variables are also supported:
 
 | Variable | Default | Purpose |
@@ -123,10 +128,40 @@ The following runtime variables are also supported:
 | `KUBEOPTIX_API_PORT` | `8000` | HTTP port |
 | `KUBEOPTIX_RUN_SCRIPT` | `run-ocp.sh` | Script invoked by the API for each namespace |
 | `KUBEOPTIX_API_TIMEOUT_S` | `7200` | Per-namespace API execution timeout |
+| `KUBEOPTIX_LOG_LEVEL` | `DEBUG` | Application logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
 | `KUBEOPTIX_PROGRESS_WINDOW_S` | `18` | Estimated progress window for each phase |
 | `AGENT_MAX_ITERATIONS` | `20` | Maximum LLM/tool iterations |
 | `AGENT_MAX_FILE_CHARS` | `20000` | Maximum file content read by the agent |
 | `SYSTEM_SETTINGS_TIMEOUT_S` | `30` | System Settings API timeout |
+
+### Debugging report generation
+
+Debug logging is enabled by default in the CLI, container, and Helm chart.
+The API streams each namespace process's stdout/stderr to the pod logs while
+preserving captured output, and logs a heartbeat every 30 seconds at `DEBUG`.
+Stage logs identify visualization generation, LLM requests, Markdown finalization,
+process exit codes, and timeouts. Exceptions include tracebacks.
+SDK/HTTP request-body debug logging is not enabled; application logs do not add
+credentials, prompts, or artifact contents.
+
+If the Cursor bridge exits with `ERR_MODULE_NOT_FOUND` for `@anysphere/proto`,
+rebuild the image using the current Containerfile. The SDK wheel includes this
+private dependency, but running `npm install` inside its bridge directory prunes
+it. The image patches public dependencies separately and checks bridge module
+loading with `--help` during the build.
+
+After deployment, follow the analyzer pod logs and poll progress:
+
+```bash
+oc logs -n shiftwise-ai <analyzer-pod> -f --timestamps
+oc port-forward -n shiftwise-ai service/analyzer-api 8000:8000
+# In another terminal:
+curl -fsS http://localhost:8000/analysis/status
+curl -fsS http://localhost:8000/reports/files
+```
+
+To reduce verbosity after diagnosis, deploy with
+`--set env.KUBEOPTIX_LOG_LEVEL=INFO`.
 
 The Helm chart exposes runtime configuration through `values.yaml`:
 
@@ -347,6 +382,12 @@ The installation flow in `install.sh` performs a two-phase deployment:
 
 1. Deploy build resources and trigger the OpenShift image build.
 2. Deploy the runtime workload and verify the service is healthy.
+
+After rollout, the Service `/health` check retries up to 12 times, with a
+10-second timeout per request and a 5-second delay between failed attempts.
+This allows Service endpoints to become available without treating a transient
+proxy failure as an installation failure. If all attempts fail, installation
+still exits with an error and does not run post-install cleanup.
 
 ## Troubleshooting
 

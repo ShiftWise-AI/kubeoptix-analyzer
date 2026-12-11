@@ -97,6 +97,7 @@ class ReportLanguageTests(unittest.TestCase):
             self.assertIn(marker, system)
             self.assertIn(marker, cursor)
             self.assertIn("/tmp/report.md", cursor)
+            self.assertGreaterEqual(cursor.count("report.md"), 2)
             self.assertNotIn("{report_path}", cursor)
 
     def test_visualization_catalog_headings(self) -> None:
