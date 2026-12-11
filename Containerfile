@@ -5,7 +5,7 @@ RUN dnf install -y python3-pip nodejs npm \
     && python3 -m pip install --no-cache-dir --no-deps --target /sdk "cursor-sdk==1.0.37" \
     && npm --prefix /bridge-deps install --save-exact \
         --omit=dev --ignore-scripts --no-audit --no-fund \
-        "undici@6.28.1" "@fastify/busboy@3.2.1" \
+        "undici@6.29.1" "@fastify/busboy@3.2.1" \
     && rm -rf /sdk/cursor_sdk/_vendor/bridge/node_modules/undici \
         /sdk/cursor_sdk/_vendor/bridge/node_modules/@fastify/busboy \
     && cp -a /bridge-deps/node_modules/. /sdk/cursor_sdk/_vendor/bridge/node_modules/ \
