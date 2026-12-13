@@ -24,18 +24,13 @@ from agent.visualization.png.composition import render_composition_png
 from agent.visualization.png.flowchart import render_flowchart_png
 
 
-def _safe_id(name: str) -> str:
-    cleaned = "".join(c if c.isalnum() else "_" for c in name)
-    if cleaned and cleaned[0].isdigit():
-        cleaned = f"n_{cleaned}"
-    return cleaned or "node"
-
-
 def collect_topology_manifests(ns: NamespaceArtifacts) -> tuple[Path, ...]:
     paths: list[Path] = []
     paths.extend(ns.deployments)
+    paths.extend(ns.pods)
     paths.extend(ns.services)
     paths.extend(ns.routes)
+    paths.extend(ns.hpas)
     paths.extend(ns.configmaps)
     seen: set[Path] = set()
     unique: list[Path] = []
@@ -47,44 +42,72 @@ def collect_topology_manifests(ns: NamespaceArtifacts) -> tuple[Path, ...]:
     return tuple(unique)
 
 
-def topology_flowchart_dataset(topo: TopologyResult, title: str) -> FlowchartDataset:
-    nodes: list[DiagramNode] = []
+def _topology_flowchart(ns: NamespaceArtifacts, topo: TopologyResult, title: str) -> FlowchartDataset:
+    nodes: dict[str, DiagramNode] = {}
     edges: list[DiagramEdge] = []
-    declared: set[str] = set()
 
-    def ensure_node(node_id: str, label: str, node_type: str) -> str:
-        if node_id not in declared:
-            declared.add(node_id)
-            nodes.append(DiagramNode(id=node_id, node_type=node_type, label=label))
+    def add_node(node_id: str, node_type: str, label: str) -> str:
+        nodes.setdefault(node_id, DiagramNode(node_id, node_type, label))
         return node_id
 
-    user_id = ensure_node("usuario", t("diagram.user"), "external")
-    app_ids: dict[str, str] = {}
-    for app in topo.apps:
-        app_ids[app] = ensure_node(_safe_id(app), app, "workload")
+    apps = set(topo.apps)
+    services: dict[str, str] = {}
+    for service in topo.services:
+        name = service.get("name", "")
+        if not name:
+            continue
+        service_id = add_node(f"service:{name}", "service", f"Service\n{name}")
+        target = service.get("target") or service.get("app") or name
+        app_id = add_node(f"app:{target}", "workload", target)
+        services[name] = service_id
+        apps.add(target)
+        edges.append(DiagramEdge(service_id, app_id, "routes"))
 
-    routed_apps = {r["app"] for r in topo.routes if r.get("app")}
-    for app in sorted(routed_apps):
-        edges.append(
-            DiagramEdge(
-                source_id=user_id,
-                target_id=app_ids[app],
-                edge_type="http",
-                label="HTTP/HTTPS",
+    if topo.routes:
+        external_id = add_node("external:user", "external", t("diagram.external_user"))
+        for route in topo.routes:
+            name = route.get("name") or route.get("host") or ns.name
+            route_id = add_node(
+                f"route:{name}",
+                "route",
+                f"Route\n{route.get('host') or name}",
             )
+            edges.append(DiagramEdge(external_id, route_id, "ingress"))
+            service_name = route.get("service", "")
+            target_id = services.get(service_name)
+            if target_id is None:
+                target_app = route.get("app") or name
+                target_id = add_node(f"app:{target_app}", "workload", target_app)
+                apps.add(target_app)
+            edges.append(DiagramEdge(route_id, target_id, "targets"))
+
+    for app in sorted(apps):
+        add_node(f"app:{app}", "workload", app)
+
+    for source, target in topo.http_deps:
+        source_id = add_node(f"app:{source}", "workload", source)
+        target_id = add_node(f"app:{target}", "workload", target)
+        edges.append(DiagramEdge(source_id, target_id, "calls"))
+
+    for app, reference in topo.config_refs:
+        app_id = add_node(f"app:{app}", "workload", app)
+        ref_id = add_node(f"config:{reference}", "configuration", reference)
+        edges.append(DiagramEdge(app_id, ref_id, "uses"))
+
+    if not nodes:
+        add_node(
+            f"namespace:{ns.name}",
+            "external",
+            f"{t('diagram.namespace_node', namespace=ns.name)}\n"
+            f"{t('diagram.namespace_empty')}",
         )
 
-    for src, dst in topo.http_deps:
-        edges.append(
-            DiagramEdge(
-                source_id=app_ids.get(src, ensure_node(_safe_id(src), src, "workload")),
-                target_id=app_ids.get(dst, ensure_node(_safe_id(dst), dst, "workload")),
-                edge_type="calls",
-                label=t("diagram.calls"),
-            )
-        )
-
-    return FlowchartDataset(title=title, direction="TB", nodes=tuple(nodes), edges=tuple(edges))
+    return FlowchartDataset(
+        title=title,
+        direction="LR",
+        nodes=tuple(nodes.values()),
+        edges=tuple(edges),
+    )
 
 
 @dataclass
@@ -150,11 +173,10 @@ class ReportAssets:
             ]
             return "\n".join(lines), "kubediagrams"
 
-        dataset = topology_flowchart_dataset(topo, title)
-        render_flowchart_png(dataset, output)
+        render_flowchart_png(_topology_flowchart(ns, topo, title), output)
         self._last_diagram_engine = "matplotlib"
         lines = [
-            t("diagram.matplotlib"),
+            t("diagram.fallback"),
             "",
             embedded_markdown_image(title, output),
         ]

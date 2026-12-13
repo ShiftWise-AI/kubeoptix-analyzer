@@ -148,9 +148,22 @@ oc rollout status "statefulset/$STATEFULSET_NAME" -n "$NS" --timeout="$APP_READY
 
 echo "[INFO] Checking application health through Service '$SERVICE_NAME'..."
 SERVICE_PROXY_PATH="/api/v1/namespaces/$NS/services/http:$SERVICE_NAME:http/proxy/health"
-if ! oc get --raw "$SERVICE_PROXY_PATH"; then
+SERVICE_HEALTHY=false
+for attempt in {1..12}; do
+  if oc get --raw "$SERVICE_PROXY_PATH" --request-timeout=10s; then
+    SERVICE_HEALTHY=true
+    break
+  fi
+  if (( attempt < 12 )); then
+    echo
+    echo "[WARN] Service health check failed (attempt $attempt/12). Retrying in 5s..."
+    sleep 5
+  fi
+done
+
+if [[ "$SERVICE_HEALTHY" != true ]]; then
   echo
-  echo "[ERROR] Application health check failed through Service '$SERVICE_NAME'."
+  echo "[ERROR] Application health check failed through Service '$SERVICE_NAME' after 12 attempts."
   echo "[INFO] Inspect the workload with:"
   echo "  oc get pods -n $NS"
   echo "  oc logs -n $NS statefulset/$STATEFULSET_NAME --tail=200"

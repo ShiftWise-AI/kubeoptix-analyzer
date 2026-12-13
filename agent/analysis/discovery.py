@@ -16,6 +16,7 @@ from agent.analysis.yaml_util import (
 class NamespaceArtifacts:
     name: str
     root: Path
+    yaml_files: list[Path] = field(default_factory=list)
     deployments: list[Path] = field(default_factory=list)
     services: list[Path] = field(default_factory=list)
     routes: list[Path] = field(default_factory=list)
@@ -93,7 +94,15 @@ def _dedupe_log_paths(paths: list[Path]) -> list[Path]:
 
 
 def _discover_namespace_root(root: Path, name: str) -> NamespaceArtifacts:
-    ns = NamespaceArtifacts(name=name, root=root)
+    ns = NamespaceArtifacts(
+        name=name,
+        root=root,
+        yaml_files=sorted(
+            path
+            for path in root.rglob("*")
+            if path.is_file() and path.suffix.lower() in {".yaml", ".yml"}
+        ),
+    )
     resources = root / "resources"
     if resources.is_dir():
         ns.deployments = _glob_resource_dirs(
