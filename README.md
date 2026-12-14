@@ -1,6 +1,31 @@
-# kubeoptix-analyzer
+# KubeOptix Analyzer
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch workflow and contribution process.
+> **One-line elevator pitch:** Turn previously collected Kubernetes and OpenShift artifacts into Markdown assessments, visualizations, and remediation guidance.
+
+[![CI](https://img.shields.io/github/actions/workflow/status/ShiftWise-AI/kubeoptix-analyzer/ci-release.yml?branch=main&style=flat-square)](https://github.com/ShiftWise-AI/kubeoptix-analyzer/actions)
+[![Release](https://img.shields.io/github/v/release/ShiftWise-AI/kubeoptix-analyzer?style=flat-square)](https://github.com/ShiftWise-AI/kubeoptix-analyzer/releases)
+[![License](https://img.shields.io/github/license/ShiftWise-AI/kubeoptix-analyzer?style=flat-square)](LICENSE)
+![Python 3.12 CI](https://img.shields.io/badge/Python-CI%203.12-3776AB?style=flat-square&logo=python&logoColor=white)
+
+**Project status:** Active development.
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Architecture & Ecosystem Role](#architecture--ecosystem-role)
+- [Prerequisites](#prerequisites)
+- [Quick Start](#quick-start)
+- [Configuration](#configuration)
+- [Usage & Examples](#usage--examples)
+- [Development & Testing](#development--testing)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+
+## Overview
 
 `kubeoptix-analyzer` is an OpenShift and Kubernetes assessment tool that reads previously collected workload artifacts, inspects their configuration and runtime metadata, and produces a Markdown report with findings, risks, visualizations, and suggested remediation actions.
 
@@ -13,7 +38,7 @@ The application has two entry points:
 
 Both entry points invoke the same report-generation pipeline. The API runs one namespace at a time in sequence and writes one Markdown report per namespace.
 
-## Features
+## Key Features
 
 - Parses Kubernetes and OpenShift YAML manifests from collected artifacts.
 - Evaluates workloads, services, routes, ConfigMaps, and operators for configuration risk.
@@ -25,7 +50,9 @@ Both entry points invoke the same report-generation pipeline. The API runs one n
 - Produces a Markdown assessment report for a namespace or for all discovered namespaces.
 - Runs as a CLI or through an HTTP API in a containerized OpenShift deployment.
 
-## Analysis Flow
+## Architecture & Ecosystem Role
+
+Analyzer consumes artifacts collected by [KubeOptix Harvester](https://github.com/ShiftWise-AI/kubeoptix-harvester). Its CLI and HTTP API invoke the same report-generation pipeline. For the CLI, Cursor SDK is selected when `CURSOR_API_KEY` is available; an OpenAI-compatible provider is selected when `LLM_API_KEY` is available; `--llm` explicitly selects Cursor SDK. Provider selection is delegated to the same CLI script by the API.
 
 ```text
 Collected artifacts
@@ -40,57 +67,62 @@ Pre-generated visualizations + LLM analysis
 Markdown report with embedded PNGs
 ```
 
-The LLM provider is selected in this order for the CLI: Cursor SDK when `CURSOR_API_KEY` is available, OpenAI-compatible API when `LLM_API_KEY` is available, or Cursor SDK explicitly with `--llm`. The API delegates provider selection to the same CLI script.
+```mermaid
+flowchart LR
+    Harvester[KubeOptix Harvester] --> Artifacts[Collected manifests, logs, and node data]
+    Artifacts --> Analyzer[KubeOptix Analyzer]
+    CLI[CLI] --> Analyzer
+    API[HTTP API] --> Analyzer
+    Analyzer --> Providers[Optional Cursor or OpenAI-compatible provider]
+    Analyzer --> Reports[Markdown reports and PNG visualizations]
+    Reports --> Dashboard[KubeOptix Dashboard]
+```
 
-## Requirements
+### Technology Stack
 
-- Python 3.9+
-- Bash
-- Helm 3 (for OpenShift deployment)
-- OpenShift or Kubernetes cluster access for artifact collection and deployment
-- A prepared artifact directory containing collected manifests, logs, and node data
-- Optional: `oc` CLI for the Helm/OpenShift installation flow
+- Python assessment logic and HTTP API.
+- Kubernetes/OpenShift manifest and log analysis.
+- Helm and OCI containers for deployment.
 
-## Technologies
-
-- Python 3 for the analyzer logic and API
-- OpenShift and Kubernetes manifest parsing
-- Helm chart for deployment in OpenShift
-- Containerfile/OCI image build for runtime packaging
-- HTTP API using Python standard library (`http.server`)
-- `.env`-based configuration for LLM and cursor integrations
-- Git-based image builds and OpenShift `BuildConfig`/`ImageStream` resources
-
-## Project Structure
+### Project Structure
 
 ```text
 .
-├── agent/                     # Assessment logic and analysis modules
-│   ├── analysis/             # Namespace and workload analysis
-│   ├── tools/                # Artifact inspection helpers
-│   ├── __main__.py           # CLI entry point
-│   ├── agent.py              # ReAct orchestration loop
-│   ├── config.py             # Runtime settings
-│   ├── llm.py                # LLM client integration
-│   ├── prompts.py            # System and user prompts
-│   ├── local_analyze.py      # Report path helpers and local analysis utilities
-│   └── report.py             # Report builder
-├── helm/kubeoptix-analyzer/  # Helm chart for OpenShift deployment
-│   ├── templates/            # Kubernetes manifests
-│   ├── Chart.yaml            # Chart metadata
-│   ├── values.yaml           # Default chart values
-│   └── values.example.yaml   # Example deployment configuration
-├── api.py                    # HTTP service API
-├── Containerfile             # Container image definition
-├── install.sh                # OpenShift install helper
-├── cleanup-ocp.sh            # Post-install cleanup utility
-├── run.sh                    # Local CLI bootstrap script
-├── run-ocp.sh               # Minimal entry script for OpenShift runtime
-├── requirements.txt          # Python dependencies
-├── README.md                 # Project documentation
-├── .env.example              # Local environment template
-└── data/                     # Runtime data directory expected at runtime
+├── agent/                    # Analysis logic, CLI, prompts, and tools
+├── helm/kubeoptix-analyzer/  # OpenShift Helm chart
+├── tests/                    # Automated tests
+├── api.py                    # HTTP API
+├── Containerfile
+├── run.sh
+├── run-ocp.sh
+└── requirements.txt
 ```
+
+## Prerequisites
+
+- Python 3.9 or later and Bash.
+- A prepared artifact directory containing collected manifests, logs, and node data.
+- An LLM provider credential for LLM-assisted report generation.
+- Helm 3 for deployment; `oc` and a cluster login for the OpenShift installation helper.
+
+## Quick Start
+
+```bash
+git clone https://github.com/ShiftWise-AI/kubeoptix-analyzer.git
+cd kubeoptix-analyzer
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+```
+
+Configure one provider in `.env`, place collected artifacts under `data/assessment`, and run:
+
+```bash
+python -m agent --artifacts ./data/assessment --report ./data/reports/assessment.md
+```
+
+The project analyzes files; it does not collect data from or modify a live cluster.
 
 ## Configuration
 
@@ -106,7 +138,7 @@ SYSTEM_SETTINGS_URL=http://localhost:8000
 
 # Cursor SDK provider
 CURSOR_API_KEY=
-CURSOR_MODEL=composer-2.5
+CURSOR_MODEL=default
 
 # OpenAI-compatible provider
 LLM_API_KEY=
@@ -122,17 +154,23 @@ languages remain errors; no default language is substituted.
 
 The following runtime variables are also supported:
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `KUBEOPTIX_API_HOST` | `0.0.0.0` | HTTP bind address |
-| `KUBEOPTIX_API_PORT` | `8000` | HTTP port |
-| `KUBEOPTIX_RUN_SCRIPT` | `run-ocp.sh` | Script invoked by the API for each namespace |
-| `KUBEOPTIX_API_TIMEOUT_S` | `7200` | Per-namespace API execution timeout |
-| `KUBEOPTIX_LOG_LEVEL` | `DEBUG` | Application logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
-| `KUBEOPTIX_PROGRESS_WINDOW_S` | `18` | Estimated progress window for each phase |
-| `AGENT_MAX_ITERATIONS` | `20` | Maximum LLM/tool iterations |
-| `AGENT_MAX_FILE_CHARS` | `20000` | Maximum file content read by the agent |
-| `SYSTEM_SETTINGS_TIMEOUT_S` | `30` | System Settings API timeout |
+| Variable | Required | Default | Purpose |
+| :--- | :---: | :--- | :--- |
+| `SYSTEM_SETTINGS_URL` | No | `http://localhost:8000` in `.env.example` | Base URL for the system-settings API |
+| `CURSOR_API_KEY` | For Cursor | — | Cursor SDK credential |
+| `CURSOR_MODEL` | No | `default` in `.env.example` | Cursor model identifier |
+| `LLM_API_KEY` | For compatible API | — | OpenAI-compatible API credential |
+| `LLM_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
+| `LLM_MODEL` | No | `gpt-4o-mini` | OpenAI-compatible model identifier |
+| `KUBEOPTIX_API_HOST` | No | `0.0.0.0` | HTTP bind address |
+| `KUBEOPTIX_API_PORT` | No | `8000` | HTTP port |
+| `KUBEOPTIX_RUN_SCRIPT` | No | `run-ocp.sh` | Script invoked by the API for each namespace |
+| `KUBEOPTIX_API_TIMEOUT_S` | No | `7200` | Per-namespace execution timeout |
+| `KUBEOPTIX_LOG_LEVEL` | No | `DEBUG` | Application logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
+| `KUBEOPTIX_PROGRESS_WINDOW_S` | No | `18` | Estimated progress window for each phase |
+| `AGENT_MAX_ITERATIONS` | No | `20` | Maximum LLM/tool iterations |
+| `AGENT_MAX_FILE_CHARS` | No | `20000` | Maximum file content read by the agent |
+| `SYSTEM_SETTINGS_TIMEOUT_S` | No | `30` | System Settings API timeout |
 
 ### Debugging report generation
 
@@ -179,7 +217,9 @@ The API runtime directories are fixed:
 
 The Helm persistence volume is mounted at `/app/data`, so it must contain the assessment folders and should be enabled when reports or collected artifacts must survive pod replacement.
 
-## Artifact Layout
+## Usage & Examples
+
+### Artifact Layout
 
 The API discovers namespace directories below `data/assessment`, excluding the reserved `worknodes/` directory. The CLI accepts either a directory containing one namespace or a directory containing multiple namespaces.
 
@@ -204,7 +244,7 @@ data/assessment/
 
 The analyzer also supports the legacy `apps/<application>/<resource-type>/` layout and `pod-logs/`. YAML files are deduplicated when both layouts contain the same Kubernetes object. If no recognizable namespace subdirectory exists, the CLI treats the input directory itself as one namespace.
 
-## Installation
+### Installation
 
 Install dependencies for local execution:
 
@@ -232,7 +272,7 @@ The repository also ships with an installer helper:
 
 `install.sh` requires both `helm` and `oc`, an authenticated OpenShift session, an existing `shiftwise-ai` namespace (or the namespace selected through the script environment), and a values file. By default it performs two phases: it deploys the `BuildConfig`/`ImageStream`, starts a binary build from the local workspace, then deploys the `StatefulSet` and checks `/health` through the Service. Git source settings are passed to Helm, but local binary build mode is enabled by default (`BUILD_FROM_LOCAL=true`).
 
-## Helm Configuration
+### Helm Configuration
 
 The chart name is `kubeoptix-analyzer` and it deploys the application on OpenShift by creating the following primary resources:
 
@@ -276,7 +316,7 @@ env:
 
 `install.sh` also supports post-install cleanup options for orphaned OpenShift resources. Those are optional and can be disabled or restricted with environment variables such as `POST_INSTALL_CLEANUP`, `CLEANUP_DRY_RUN`, and `CLEANUP_TARGET_KINDS`.
 
-## Running Locally
+### Running Locally
 
 The local execution path is driven by the project scripts:
 
@@ -309,7 +349,7 @@ The analyzer expects a prepared artifact tree similar to:
 
 The output report is written to the selected report path or to the default generated report inside the artifact directory.
 
-## HTTP API
+### HTTP API
 
 Start the service locally with:
 
@@ -339,7 +379,7 @@ curl -X POST http://localhost:8000/run \
 
 The response contains the selected namespaces, input/output directories, invoked command, exit code, stdout, stderr, and report path for each namespace. A successful run returns HTTP 200; a run with one or more namespace failures returns HTTP 500. Poll `/status` for the legacy integer while `/analysis/status` exposes the richer phase and current file details; use `/reports` to discover generated files.
 
-## Development
+## Development & Testing
 
 To prepare a development environment:
 
@@ -364,7 +404,7 @@ python -m unittest discover -s tests -p 'test_*.py'
 
 The tests currently focus on Markdown image embedding. End-to-end LLM analysis and OpenShift deployment checks require credentials, prepared artifacts, and a cluster, so they are not run as part of the local unit test command.
 
-## Container
+### Container
 
 The project contains a `Containerfile` that builds the analyzer runtime image. The runtime is designed to read artifact directories from `/app/data` and writes generated reports to `/app/data/reports`.
 
@@ -374,7 +414,7 @@ Build the image from the repository root:
 podman build -t kubeoptix-analyzer .
 ```
 
-## Deployment
+### Deployment
 
 The application is deployed in OpenShift with the Helm chart under `helm/kubeoptix-analyzer`. The chart creates the runtime workload and service, and it can optionally build the image from source with OpenShift `BuildConfig` and `ImageStream` resources.
 
@@ -383,13 +423,12 @@ The installation flow in `install.sh` performs a two-phase deployment:
 1. Deploy build resources and trigger the OpenShift image build.
 2. Deploy the runtime workload and verify the service is healthy.
 
+### Troubleshooting
 After rollout, the Service `/health` check retries up to 12 times, with a
 10-second timeout per request and a 5-second delay between failed attempts.
 This allows Service endpoints to become available without treating a transient
 proxy failure as an installation failure. If all attempts fail, installation
 still exits with an error and does not run post-install cleanup.
-
-## Troubleshooting
 
 - If the artifact directory is missing or malformed, the analyzer exits with a clear path error.
 - If `SYSTEM_SETTINGS_URL` is unreachable, returns inactive status, or provides no usable credentials in OpenShift, inspect the configuration service and its `/system-settings` response.
@@ -399,6 +438,14 @@ still exits with an error and does not run post-install cleanup.
 - If the application fails health checks, inspect the pod logs and the service proxy status in OpenShift.
 - If reports disappear after a pod restart, enable chart persistence and mount a PVC at `/app/data`.
 
+## Contributing
+
+Contributions are welcome. Read the repository's [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request.
+
+## Security
+
+Do not commit LLM credentials or assessment data. Collected manifests and logs may contain sensitive infrastructure information; handle them according to your organization's data policies. Do not report vulnerabilities through public issues; contact project maintainers through a private channel.
+
 ## License
 
-This project is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for the full license text.
+This project is licensed under the [Apache License 2.0](LICENSE).
