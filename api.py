@@ -1,25 +1,31 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
+import signal
 import subprocess
 import threading
 import time
+from contextvars import copy_context
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TextIO
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
 from agent.system_settings import SettingsLoadError, load_runtime_settings
+from agent.logging_config import configure_logging
 from agent.visualization.report_postprocess import postprocess_report_file
 
 
 ROOT_DIR = Path(__file__).resolve().parent
 load_dotenv(ROOT_DIR / ".env")
+logger = logging.getLogger("api")
 
 DEFAULT_ASSESSMENT_DIR = Path("data/assessment")
 DEFAULT_REPORTS_DIR = Path("/app/data/reports")
@@ -329,21 +335,63 @@ def _run_command_with_progress(
 
     def run() -> None:
         try:
-            result.append(
-                subprocess.run(
-                    command,
-                    cwd=str(cwd),
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    timeout=timeout_s,
-                    check=False,
-                )
-            )
+            with subprocess.Popen(
+                command,
+                cwd=str(cwd),
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                start_new_session=(os.name == "posix"),
+            ) as process:
+                stdout: list[str] = []
+                stderr: list[str] = []
+
+                def relay(stream: TextIO, output: list[str], label: str) -> None:
+                    for line in stream:
+                        output.append(line)
+                        logger.info("[%s %s] %s", namespace_dir.name, label, line.rstrip())
+
+                assert process.stdout is not None
+                assert process.stderr is not None
+                readers = [
+                    threading.Thread(
+                        target=relay, args=(process.stdout, stdout, "stdout"), daemon=True,
+                    ),
+                    threading.Thread(
+                        target=relay, args=(process.stderr, stderr, "stderr"), daemon=True,
+                    ),
+                ]
+                for reader in readers:
+                    reader.start()
+                try:
+                    process.wait(timeout=timeout_s)
+                except subprocess.TimeoutExpired:
+                    if os.name == "posix":
+                        os.killpg(process.pid, signal.SIGKILL)
+                    else:
+                        process.kill()
+                    process.wait()
+                    for reader in readers:
+                        reader.join()
+                    raise subprocess.TimeoutExpired(
+                        command, timeout_s, output="".join(stdout), stderr="".join(stderr)
+                    )
+                for reader in readers:
+                    reader.join()
+                result.append(subprocess.CompletedProcess(
+                    command, process.returncode, "".join(stdout), "".join(stderr)
+                ))
         except BaseException as exc:  # noqa: BLE001
             error.append(exc)
 
     worker = threading.Thread(target=run, daemon=True)
+    started_at = time.monotonic()
+    next_heartbeat = started_at + 30
+    logger.debug("Starting namespace=%s command=%s timeout_s=%s", namespace_dir.name, command, timeout_s)
     worker.start()
     while worker.is_alive():
         event = _read_progress_event(progress_path)
@@ -365,10 +413,20 @@ def _run_command_with_progress(
             files_total=len(tracked_files),
             current_file=current_file if isinstance(current_file, str) else None,
         )
+        now = time.monotonic()
+        if now >= next_heartbeat:
+            logger.debug(
+                "Still running namespace=%s elapsed_s=%.1f processed_files=%s/%s current_file=%s",
+                namespace_dir.name, now - started_at, len(processed_files),
+                len(tracked_files), current_file,
+            )
+            next_heartbeat = now + 30
         threading.Event().wait(0.25)
     worker.join()
     if error:
         raise error[0]
+    logger.debug("Process finished namespace=%s exit_code=%s elapsed_s=%.1f",
+                 namespace_dir.name, result[0].returncode, time.monotonic() - started_at)
     return result[0]
 
 
@@ -539,6 +597,7 @@ def _execute_assessment(
             command = _build_command(namespace_dir, report_file)
             command_env = os.environ.copy()
             command_env["KUBEOPTIX_PROGRESS_FILE"] = str(progress_file)
+            command_env["PYTHONUNBUFFERED"] = "1"
             try:
                 completed = _run_command_with_progress(
                     command,
@@ -551,18 +610,22 @@ def _execute_assessment(
                     processed_files=processed_files,
                 )
             except subprocess.TimeoutExpired as exc:
+                logger.exception("Assessment timed out namespace=%s timeout_s=%s", namespace_dir.name, timeout_s)
                 has_error = True
                 run_results.append({"namespace": namespace_dir.name, "report": str(report_file), "command": command, "exit_code": None, "error": "execution timeout", "timeout_s": timeout_s, "stdout": exc.stdout or "", "stderr": exc.stderr or ""})
                 continue
             except OSError as exc:
+                logger.exception("Failed to execute assessment namespace=%s", namespace_dir.name)
                 has_error = True
                 run_results.append({"namespace": namespace_dir.name, "report": str(report_file), "command": command, "exit_code": None, "error": f"failed to execute script: {exc}", "stdout": "", "stderr": ""})
                 continue
 
             if completed.returncode != 0:
+                logger.error("Assessment exited unsuccessfully namespace=%s exit_code=%s", namespace_dir.name, completed.returncode)
                 has_error = True
             result = {"namespace": namespace_dir.name, "report": str(report_file), "command": command, "exit_code": completed.returncode, "stdout": completed.stdout, "stderr": completed.stderr}
             if report_file.is_file() and report_file.stat().st_size > 0:
+                logger.debug("Post-processing report=%s bytes=%s", report_file, report_file.stat().st_size)
                 postprocess = postprocess_report_file(report_file, namespace_dir)
                 print(f"[api] Post-processed {report_file.name}: {postprocess['embedded']} PNG(s) embedded, removed scripts={postprocess['removed_scripts']}")
                 tracked_files.update(path for path in _list_processable_files(namespace_dirs) if path not in tracked_files)
@@ -577,9 +640,9 @@ def _execute_assessment(
         if not finalize_status_if_reports_ready(reports_dir, [namespace_dir.name for namespace_dir in namespace_dirs], final_wrapup_start=99, progress_window_s=0, run_started_at=run_started_at):
             has_error = True
         print(f"[api] Assessment finished: status={'error' if has_error else 'done'}, reports={len(run_results)}")
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         _update_status(progress=_snapshot_progress(), phase="error", running=False, current_file=None)
-        print(f"[api] Assessment failed: {exc}")
+        logger.exception("Assessment failed")
     finally:
         with _STATUS_LOCK:
             _STATUS.running = False
@@ -749,8 +812,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             current_file=None,
         )
         worker = threading.Thread(
-            target=_execute_assessment,
-            args=(namespace_dirs, assessment_dir, reports_dir, timeout_s),
+            target=copy_context().run,
+            args=(_execute_assessment, namespace_dirs, assessment_dir, reports_dir, timeout_s),
             daemon=True,
         )
         worker.start()
@@ -765,6 +828,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    configure_logging()
     host = os.getenv("KUBEOPTIX_API_HOST", "0.0.0.0")
     port = int(os.getenv("KUBEOPTIX_API_PORT", "8000"))
     server = ThreadingHTTPServer((host, port), ApiHandler)

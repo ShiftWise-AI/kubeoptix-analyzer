@@ -38,6 +38,7 @@ systemSettings:
   url: "http://configurations-api:8000"
 
 env:
+  KUBEOPTIX_LOG_LEVEL: DEBUG
   TZ: UTC
   LLM_BASE_URL: https://api.openai.com/v1
 

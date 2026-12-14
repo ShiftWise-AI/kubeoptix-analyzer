@@ -15,6 +15,15 @@ explicativo visível ao usuário deve estar em português do Brasil. Não mistur
 Mantenha inalterados nomes de recursos, campos, identificadores, URLs, classes QoS
 (Guaranteed, Burstable, BestEffort) e valores de API.
 
+Todos os sete itens numerados abaixo são obrigatórios. Registre cada item em uma
+seção própria com `write_report_section`; não encerre a análise após o item 3.
+Antes de concluir, confira que os itens 1 a 7 estão presentes no relatório.
+No item 3, primeiro inclua o PNG de cada namespace existente. Em seguida,
+avalie se há evidências para dividir aplicações independentes em namespaces
+propostos. Se houver, mostre o mapeamento das aplicações e inclua um PNG para
+cada namespace proposto, identificado claramente como proposta. Não afirme que
+esses namespaces já existem nem que foram criados no cluster.
+
 Foque em:
 - Inventário do namespace e das aplicações
 - Saúde e configuração de Deployments/DeploymentConfigs/StatefulSets (réplicas, imagens, sondas, recursos)
@@ -36,12 +45,15 @@ Visualizações (obrigatório):
 - Não use Mermaid nem diagramas ASCII.
 - Para gráficos extras, chame `render_composition_chart` ou `render_topology_diagram`
   e cole o Markdown retornado exatamente como fornecido.
+- Para cada divisão viável, chame `render_proposed_topology_diagram` com o namespace
+  de origem, o novo nome proposto e a lista de aplicações daquele grupo. Inclua o
+  Markdown retornado e identifique o diagrama como proposta.
 
-Estrutura sugerida (use estes títulos):
+Estrutura (use estes títulos):
 1. Sumário executivo
 2. Inventário (subseções em tabela; 2.6 Operadores/CSVs obrigatoriamente em tabela Markdown)
 3. Arquitetura reversa (incluir o diagrama PNG de topologia)
-4. Recursos de CPU e memória (incluir os gráficos PNG de composição)
+4. Recursos de CPU e memória (incluir os gráficos PNG de composi ção)
 5. Observabilidade / análise de logs (incluir gráficos PNG de erros quando houver dados)
 6. Achados (por severidade: alto / médio / baixo)
 7. Recomendações
@@ -57,6 +69,14 @@ Every user-visible title, subtitle, description, label, message, table header, a
 explanatory sentence must be in English (United States). Do not mix languages.
 Leave resource names, field names, identifiers, URLs, QoS classes
 (Guaranteed, Burstable, BestEffort), and API values unchanged.
+
+All seven numbered items below are mandatory. Record each item in its own
+`write_report_section` section; do not stop after item 3. Before finishing, verify
+that items 1 through 7 are present in the report. Item 3 must first include a PNG
+for every existing namespace. Then assess whether the evidence
+supports splitting independent applications into proposed namespaces. If so, show
+the application mapping and include a PNG for each proposed namespace, clearly
+labelled as a proposal. Do not claim these namespaces exist or were created.
 
 Focus on:
 - Namespace and application inventory
@@ -80,8 +100,11 @@ Visualizations (mandatory):
 - Do not use Mermaid or ASCII diagrams.
 - For extra charts, call `render_composition_chart` or `render_topology_diagram`
   and paste the returned Markdown exactly as provided.
+- For each viable split, call `render_proposed_topology_diagram` with the source
+  namespace, proposed name, and applications in that group. Include its returned
+  Markdown and label the diagram as a proposal.
 
-Suggested structure (use these titles):
+Structure (use these titles):
 1. Executive summary
 2. Inventory (table subsections; 2.6 Operators/CSVs must be a Markdown table)
 3. Reverse architecture (include the topology PNG diagram)
@@ -101,6 +124,16 @@ Todo título, subtítulo, descripción, etiqueta, mensaje, encabezado de tabla y
 explicativo visible para el usuario debe estar en español de España. No mezcles idiomas.
 Deja sin cambios los nombres de recursos, campos, identificadores, URL, clases QoS
 (Guaranteed, Burstable, BestEffort) y los valores de API.
+
+Los siete elementos numerados siguientes son obligatorios. Registra cada elemento
+en su propia sección con `write_report_section`; no termines el análisis después
+del elemento 3. Antes de finalizar, comprueba que los elementos 1 a 7 estén en el
+informe. El elemento 3 debe incluir el PNG específico de cada espacio de nombres
+encontrado en los artefactos. Después, evalúa si hay evidencias para dividir
+aplicaciones independientes en espacios de nombres propuestos. Si las hay, muestra
+la asignación de aplicaciones e incluye un PNG para cada espacio propuesto,
+claramente identificado como propuesta. No afirmes que esos espacios ya existen
+ni que se hayan creado en el clúster.
 
 Céntrate en:
 - Inventario del espacio de nombres y de las aplicaciones
@@ -123,8 +156,11 @@ Visualizaciones (obligatorio):
 - No uses Mermaid ni diagramas ASCII.
 - Para gráficos adicionales, llama a `render_composition_chart` o `render_topology_diagram`
   y pega el Markdown devuelto exactamente como se proporciona.
+- Para cada división viable, llama a `render_proposed_topology_diagram` con el espacio
+  de origen, el nombre propuesto y las aplicaciones del grupo. Incluye el Markdown
+  devuelto e identifica el diagrama como propuesta.
 
-Estructura sugerida (usa estos títulos):
+Estructura (usa estos títulos):
 1. Resumen ejecutivo
 2. Inventario (subsecciones en tabla; 2.6 Operadores/CSV obligatoriamente en tabla Markdown)
 3. Arquitectura inversa (incluir el diagrama PNG de topología)
@@ -144,6 +180,16 @@ Ogni titolo, sottotitolo, descrizione, etichetta, messaggio, intestazione di tab
 testo esplicativo visibile all'utente deve essere in italiano. Non mescolare le lingue.
 Lascia invariati nomi di risorse, campi, identificatori, URL, classi QoS
 (Guaranteed, Burstable, BestEffort) e valori delle API.
+
+Tutti e sette gli elementi numerati seguenti sono obbligatori. Registra ogni
+elemento in una sezione separata con `write_report_section`; non terminare l'analisi
+dopo l'elemento 3. Prima di concludere, verifica che gli elementi da 1 a 7 siano
+presenti nel report. L'elemento 3 deve includere il PNG specifico di ogni spazio
+dei nomi esistente. Poi valuta se gli artefatti giustificano la suddivisione di
+applicazioni indipendenti in spazi dei nomi proposti. In tal caso, mostra la
+mappatura delle applicazioni e includi un PNG per ogni spazio proposto,
+chiaramente indicato come proposta. Non dichiarare che questi spazi esistono o
+sono stati creati nel cluster.
 
 Concentrati su:
 - Inventario dello spazio dei nomi e delle applicazioni
@@ -166,8 +212,11 @@ Visualizzazioni (obbligatorio):
 - Non usare Mermaid né diagrammi ASCII.
 - Per grafici aggiuntivi, chiama `render_composition_chart` o `render_topology_diagram`
   e incolla il Markdown restituito esattamente come fornito.
+- Per ogni suddivisione praticabile, chiama `render_proposed_topology_diagram` con lo
+  spazio di origine, il nome proposto e le applicazioni del gruppo. Includi il Markdown
+  restituito e indica il diagramma come proposta.
 
-Struttura suggerita (usa questi titoli):
+Struttura (usa questi titoli):
 1. Riepilogo esecutivo
 2. Inventario (sottosezioni in tabella; 2.6 Operatori/CSV obbligatoriamente in tabella Markdown)
 3. Architettura inversa (includere il diagramma PNG della topologia)
@@ -190,6 +239,14 @@ inalterados nomes técnicos, campos, identificadores, URLs e valores de API.
 
 Grave o relatório exatamente em:
 {report_path}
+Esse caminho completo é obrigatório. Não o substitua por um `report.md` genérico
+no diretório de trabalho; salve o arquivo completo no destino acima.
+
+Não termine após o item 3. Antes de responder, confira se todos os oito itens
+numerados e suas subseções foram executados e incluídos no arquivo. No item 3,
+inclua primeiro o PNG de cada namespace existente. Depois, avalie divisões viáveis
+com base em aplicações independentes; se houver, mostre o mapeamento e gere um PNG
+para cada namespace proposto, identificado como proposta. Não afirme que foi criado.
 
 O arquivo deve ser fácil de entender por humanos e conter estas seções:
 
@@ -208,6 +265,9 @@ O arquivo deve ser fácil de entender por humanos e conter estas seções:
    - Baseada em Deployments, Services, Routes e ConfigMaps
    - Não use Mermaid. Incorpore os blocos Markdown de `list_visualizations` com PNG
      já embutidos como `data:image/png;base64,...` (nunca use paths `./report_assets/`)
+   - Para cada divisão viável, use `render_proposed_topology_diagram` com o namespace
+     de origem, o novo nome proposto e a lista de aplicações daquele grupo. Inclua o
+     Markdown retornado e identifique o diagrama como proposta.
 4. Recursos de CPU e memória
    - 4.1 Lista por aplicação (requests/limits) **com coluna QoS** e **legenda QoS abaixo da tabela** (Guaranteed / Burstable / BestEffort)
    - Sumário do namespace
@@ -246,6 +306,15 @@ names, fields, identifiers, URLs, and API values unchanged.
 
 Write the report exactly to:
 {report_path}
+This full path is mandatory. Do not replace it with a generic `report.md` in the
+working directory; save the complete file at the destination above.
+
+Do not stop after item 3. Before replying, verify that all eight numbered items
+and their subsections have been completed and included in the file. Item 3 must
+first include a topology PNG for every existing namespace. Then assess viable
+evidence-based splits of independent applications; show the mapping and include a
+PNG for every proposed namespace, clearly labelled as a proposal. Do not claim it
+was created.
 
 The file must be easy for humans to read and contain these sections:
 
@@ -264,6 +333,9 @@ The file must be easy for humans to read and contain these sections:
    - Based on Deployments, Services, Routes, and ConfigMaps
    - Do not use Mermaid. Embed the `list_visualizations` Markdown blocks with PNG
      already embedded as `data:image/png;base64,...` (never use `./report_assets/` paths)
+   - For each viable split, call `render_proposed_topology_diagram` with the source
+     namespace, proposed name, and applications in that group. Include its returned
+     Markdown and label the diagram as a proposal.
 4. CPU and memory resources
    - 4.1 Per-application list (requests/limits) **with a QoS column** and a **QoS legend below the table** (Guaranteed / Burstable / BestEffort)
    - Namespace summary
@@ -301,6 +373,16 @@ los nombres técnicos, campos, identificadores, URL y valores de API.
 
 Escribe el informe exactamente en:
 {report_path}
+Esta ruta completa es obligatoria. No la sustituyas por un `report.md` genérico
+en el directorio de trabajo; guarda el archivo completo en el destino indicado.
+
+No termines después del elemento 3. Antes de responder, comprueba que los ocho
+elementos numerados y sus subsecciones se hayan completado e incluido en el
+archivo. El elemento 3 debe incluir primero un PNG de topología para cada espacio
+de nombres existente. Después, evalúa divisiones viables basadas en aplicaciones
+independientes; si las hay, muestra la asignación e incluye un PNG para cada
+espacio propuesto, claramente identificado como propuesta. No afirmes que se ha
+creado.
 
 El archivo debe ser fácil de entender y contener estas secciones:
 
@@ -319,6 +401,9 @@ El archivo debe ser fácil de entender y contener estas secciones:
    - Basada en Deployments, Services, Routes y ConfigMaps
    - No uses Mermaid. Incorpora los bloques Markdown de `list_visualizations` con PNG
      ya incrustados como `data:image/png;base64,...` (nunca uses rutas `./report_assets/`)
+   - Para cada división viable, llama a `render_proposed_topology_diagram` con el espacio
+     de origen, el nombre propuesto y las aplicaciones del grupo. Incluye el Markdown
+     devuelto e identifica el diagrama como propuesta.
 4. Recursos de CPU y memoria
    - 4.1 Lista por aplicación (solicitudes/límites) **con columna QoS** y **leyenda QoS bajo la tabla** (Guaranteed / Burstable / BestEffort)
    - Resumen del espacio de nombres
@@ -356,6 +441,15 @@ nomi tecnici, campi, identificatori, URL e valori delle API.
 
 Scrivi il report esattamente in:
 {report_path}
+Questo percorso completo è obbligatorio. Non sostituirlo con un `report.md`
+generico nella directory di lavoro; salva il file completo nella destinazione indicata.
+
+Non terminare dopo l'elemento 3. Prima di rispondere, verifica che tutti gli otto
+elementi numerati e le relative sottosezioni siano stati completati e inclusi nel
+file. L'elemento 3 deve includere prima un PNG per ogni spazio dei nomi esistente.
+Poi valuta suddivisioni praticabili basate su applicazioni indipendenti; se sono
+giustificate, mostra la mappatura e includi un PNG per ogni spazio proposto,
+chiaramente indicato come proposta. Non dichiarare che sia stato creato.
 
 Il file deve essere facile da capire e contenere queste sezioni:
 
@@ -374,6 +468,9 @@ Il file deve essere facile da capire e contenere queste sezioni:
    - Basata su Deployment, Service, Route e ConfigMap
    - Non usare Mermaid. Incorpora i blocchi Markdown di `list_visualizations` con PNG
      già incorporati come `data:image/png;base64,...` (non usare mai percorsi `./report_assets/`)
+   - Per ogni suddivisione praticabile, chiama `render_proposed_topology_diagram` con lo
+     spazio di origine, il nome proposto e le applicazioni del gruppo. Includi il Markdown
+     restituito e indica il diagramma come proposta.
 4. Risorse di CPU e memoria
    - 4.1 Elenco per applicazione (richieste/limiti) **con colonna QoS** e **legenda QoS sotto la tabella** (Guaranteed / Burstable / BestEffort)
    - Riepilogo dello spazio dei nomi
@@ -405,4 +502,110 @@ Regole:
 PROMPT_MESSAGES: dict[str, dict[str, str]] = {
     "prompt.system": _SYSTEM,
     "prompt.cursor": _CURSOR,
+    "prompt.section.executive": {
+        "pt-br": "Sumário executivo",
+        "en-us": "Executive summary",
+        "es": "Resumen ejecutivo",
+        "it": "Riepilogo esecutivo",
+    },
+    "prompt.section.inventory": {
+        "pt-br": "Inventário",
+        "en-us": "Inventory",
+        "es": "Inventario",
+        "it": "Inventario",
+    },
+    "prompt.section.architecture": {
+        "pt-br": "Arquitetura reversa",
+        "en-us": "Reverse architecture",
+        "es": "Arquitectura inversa",
+        "it": "Architettura inversa",
+    },
+    "prompt.section.resources": {
+        "pt-br": "Recursos de CPU e memória",
+        "en-us": "CPU and memory resources",
+        "es": "Recursos de CPU y memoria",
+        "it": "Risorse CPU e memoria",
+    },
+    "prompt.section.observability": {
+        "pt-br": "Observabilidade",
+        "en-us": "Observability",
+        "es": "Observabilidad",
+        "it": "Osservabilità",
+    },
+    "prompt.section.findings": {
+        "pt-br": "Achados",
+        "en-us": "Findings",
+        "es": "Hallazgos",
+        "it": "Risultati",
+    },
+    "prompt.section.recommendations": {
+        "pt-br": "Recomendações",
+        "en-us": "Recommendations",
+        "es": "Recomendaciones",
+        "it": "Raccomandazioni",
+    },
+    "prompt.section.configmaps": {
+        "pt-br": "ConfigMaps e dados sensíveis",
+        "en-us": "ConfigMaps and sensitive data",
+        "es": "ConfigMaps y datos sensibles",
+        "it": "ConfigMap e dati sensibili",
+    },
+    "prompt.section.action_plan": {
+        "pt-br": "Plano de ação",
+        "en-us": "Action plan",
+        "es": "Plan de acción",
+        "it": "Piano d'azione",
+    },
+    "prompt.section.references": {
+        "pt-br": "Referências utilizadas",
+        "en-us": "References used",
+        "es": "Referencias utilizadas",
+        "it": "Riferimenti utilizzati",
+    },
+    "prompt.continue_missing_sections": {
+        "pt-br": (
+            "A análise ainda não terminou. Registre as seções obrigatórias "
+            "pendentes com `write_report_section`: {sections}. Continue usando "
+            "os artefatos e ferramentas disponíveis; não repita seções já concluídas."
+        ),
+        "en-us": (
+            "The assessment is not complete. Register these missing required "
+            "sections with `write_report_section`: {sections}. Continue using "
+            "the available artifacts and tools; do not repeat completed sections."
+        ),
+        "es": (
+            "La evaluación aún no ha terminado. Registra las secciones obligatorias "
+            "pendientes con `write_report_section`: {sections}. Continúa usando "
+            "los artefactos y herramientas disponibles; no repitas secciones completas."
+        ),
+        "it": (
+            "La valutazione non è completa. Registra le sezioni obbligatorie "
+            "mancanti con `write_report_section`: {sections}. Continua usando "
+            "gli artefatti e gli strumenti disponibili; non ripetere le sezioni completate."
+        ),
+    },
+    "prompt.continue_cursor": {
+        "pt-br": (
+            "Leia o relatório existente em {path} e complete somente estas seções "
+            "obrigatórias que faltam: {sections}. Preserve as seções já concluídas, "
+            "use os artefatos disponíveis e salve novamente no mesmo caminho."
+        ),
+        "en-us": (
+            "Read the existing report at {path} and complete only these missing "
+            "required sections: {sections}. Preserve completed sections, use the "
+            "available artifacts, and save the report to the same path."
+        ),
+        "es": (
+            "Lee el informe existente en {path} y completa únicamente estas "
+            "secciones obligatorias pendientes: {sections}. Conserva las secciones "
+            "completadas, utiliza los artefactos disponibles y guarda el informe "
+            "en la misma ruta."
+        ),
+        "it": (
+            "Leggi il report esistente in {path} e completa solo queste sezioni "
+            "obbligatorie mancanti: {sections}. Conserva le sezioni completate, "
+            "usa gli artefatti disponibili e salva nuovamente il report nello "
+            "stesso percorso."
+        ),
+    },
 }

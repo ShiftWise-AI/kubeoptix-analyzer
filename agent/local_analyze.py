@@ -10,6 +10,10 @@ from agent.analysis.action_plan import render_action_plan_md
 from agent.analysis.configmaps_security import analyze_configmaps, render_configmaps_md
 from agent.analysis.discovery import discover_namespaces, list_apps
 from agent.analysis.findings import analyze_findings
+from agent.analysis.manifest_inventory import (
+    analyze_manifest_inventory,
+    render_manifest_inventory_md,
+)
 from agent.analysis.observability import analyze_observability, render_observability_md
 from agent.analysis.operators import analyze_operators, render_operators_md
 from agent.analysis.references import render_references_md
@@ -156,6 +160,11 @@ def run_local_assessment(
                 t("inv.configmaps", count=len(ns.configmaps)),
                 t("inv.operators", count=len(operators.items)),
                 t("inv.logs", count=len(ns.log_files)),
+                "",
+                render_manifest_inventory_md(
+                    ns.name,
+                    analyze_manifest_inventory(ns),
+                ),
                 "",
                 render_operators_md(ns.name, operators),
                 _render_findings_block(ns.name, findings),
