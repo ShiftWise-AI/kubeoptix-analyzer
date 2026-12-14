@@ -10,7 +10,13 @@ This repository is one component of the KubeOptix platform.
 
 ## Validation and releases
 
-Run the checks documented in the component README manually. Image builds, publication, and deployment are maintainer-managed manual operations.
+Open same-repository `feature/*` or `fix/*` PRs to `develop`, then promote `develop` to `main`; `fix/*` may also target `main`. Both branches require `check-flow` and `ci-required`. PRs run Python tests, workflow lint, source scans, and a non-root validation image build and scan.
+
+A valid merge to `main` reserves or resumes a patch release, tests the versioned source, builds and scans the release image, and publishes its immutable version and source tags to Quay. The redundant validation-image build is skipped on `main`; release-image checks remain mandatory.
+
+Only the current, highest release updates `latest` and calls the Operator's shared updater. Releases from all services are grouped in `fix/components` → `main`, retaining other services' pins and retrying concurrent updates without force-push. Merge the Operator updater into `main` **before** enabling the service changes. Resume a failed release with its original full merge SHA using `workflow_dispatch`.
+
+Publication has no environment approval; human approval belongs to the Operator PR. `pedroarraes` may approve other authors' PRs at either branch level, but cannot approve his own PRs or bypass required checks. The bot never approves or merges the shared PR. Existing individual update PRs are not automatically closed. OpenShift delivery is separate and may follow the Operator's automatic OLM subscription.
 
 ## Commands
 
