@@ -16,7 +16,7 @@ A valid merge to `main` reserves or resumes a patch release, tests the versioned
 
 Only the current, highest release updates `latest` and calls the Operator's shared updater. Releases from all services are grouped in `fix/components` → `main`, retaining other services' pins and retrying concurrent updates without force-push. Merge the Operator updater into `main` **before** enabling the service changes. Resume a failed release with its original full merge SHA using `workflow_dispatch`.
 
-Publication has no environment approval; human approval belongs to the Operator PR. `pedroarraes` may approve other authors' PRs at either branch level, but cannot approve his own PRs or bypass required checks. The bot never approves or merges the shared PR. Existing individual update PRs are not automatically closed. OpenShift delivery is separate and may follow the Operator's automatic OLM subscription.
+`pedroarraes` reviews and merges PRs manually on `develop` and `main`, including his own, once the required checks pass and the branch is up to date. No separate approval, check bypass, or publication environment approval is used. The bot never approves or merges the shared PR. Existing individual update PRs are not automatically closed. OpenShift delivery is separate and may follow the Operator's automatic OLM subscription.
 
 ## Commands
 
