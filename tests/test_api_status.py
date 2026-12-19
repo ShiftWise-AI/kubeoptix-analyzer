@@ -28,7 +28,12 @@ class AssessmentLanguageContextTests(unittest.TestCase):
                 root = Path(tmp)
                 assessment_dir = root / "assessment"
                 namespace_dir = assessment_dir / "demo"
-                namespace_dir.mkdir(parents=True)
+                collected_files = namespace_dir / "resources" / "pods"
+                collected_files.mkdir(parents=True)
+                (collected_files / "pod.yaml").write_text(
+                    "kind: Pod\n",
+                    encoding="utf-8",
+                )
                 reports_dir = root / "reports"
                 finished = threading.Event()
                 translated: list[str] = []

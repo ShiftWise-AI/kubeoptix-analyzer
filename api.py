@@ -255,6 +255,8 @@ def _list_namespace_dirs(assessment_dir: Path) -> list[Path]:
             continue
         if child.name == WORKNODES_DIRNAME:
             continue
+        if not _has_collected_artifacts(child):
+            continue
         namespaces.append(child)
 
     if not namespaces:
@@ -287,6 +289,10 @@ def _list_processable_files(namespace_dirs: list[Path]) -> list[Path]:
             if _is_processable_file(path):
                 files.append(path.resolve())
     return files
+
+
+def _has_collected_artifacts(namespace_dir: Path) -> bool:
+    return bool(_list_processable_files([namespace_dir]))
 
 
 def _file_progress(processed: int, total: int) -> int:
@@ -439,6 +445,8 @@ def _list_assessment_folder_names(assessment_dir: Path) -> list[str]:
         if not child.is_dir() or child.name.startswith("."):
             continue
         if child.name == WORKNODES_DIRNAME:
+            continue
+        if not _has_collected_artifacts(child):
             continue
         folder_names.append(child.name)
 
