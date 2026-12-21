@@ -71,6 +71,10 @@ def main() -> None:
 
     cursor_key = os.getenv("CURSOR_API_KEY", "").strip()
     openai_key = os.getenv("LLM_API_KEY", "").strip()
+    provider_key = any(
+        os.getenv(name, "").strip()
+        for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY")
+    )
 
     if args.llm:
         if not cursor_key:
@@ -90,12 +94,12 @@ def main() -> None:
         _report_stats(out)
         return
 
-    if openai_key:
+    if openai_key or provider_key:
         from agent.agent import run_assessment
         from agent.config import get_settings
 
         settings = get_settings()
-        print("[agent] Provider: OpenAI-compatible API")
+        print(f"[agent] Provider: {settings.llm_provider}")
         print(f"[agent] Model: {settings.llm_model}")
         out = run_assessment(artifacts, settings, report_path=report)
         _report_stats(out)

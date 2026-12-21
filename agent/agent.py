@@ -115,6 +115,8 @@ def run_assessment(
     ]
 
     llm = LLMClient(settings)
+    if hasattr(llm, "validate_model"):
+        llm.validate_model()
     print(f"[agent] Artifacts: {artifacts_dir}")
     print(f"[agent] Model: {settings.llm_model}")
     print(f"[agent] Tools: {', '.join(registry)}")

@@ -17,6 +17,9 @@ class SystemSettings:
     cursor_model: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
+    llm_provider: str = ""
+    llm_base_url: str = ""
+    llm_consent: bool | None = None
     status: str = ""
     default_extraction_method: str = ""
 
@@ -41,6 +44,25 @@ def _parse_settings(payload: dict) -> SystemSettings:
         cursor_model=str(payload.get("cursorModel") or "").strip(),
         llm_api_key=str(payload.get("llmApiKey") or "").strip(),
         llm_model=str(payload.get("llmModel") or "").strip(),
+        llm_provider=str(
+            payload.get("llmProvider")
+            or payload.get("provider")
+            or ""
+        ).strip(),
+        llm_base_url=str(
+            payload.get("llmBaseUrl")
+            or payload.get("baseUrl")
+            or ""
+        ).strip(),
+        llm_consent=(
+            bool(payload["llmConsent"])
+            if isinstance(payload.get("llmConsent"), bool)
+            else (
+                bool(payload["dataSharingConsent"])
+                if isinstance(payload.get("dataSharingConsent"), bool)
+                else None
+            )
+        ),
         status=str(payload.get("status") or "").strip().lower(),
         default_extraction_method=str(
             payload.get("defaultExtractionMethod") or ""
@@ -102,6 +124,14 @@ def apply_system_settings(settings: SystemSettings) -> None:
         os.environ["LLM_API_KEY"] = settings.llm_api_key
     if settings.llm_model:
         os.environ["LLM_MODEL"] = settings.llm_model
+    if settings.llm_provider:
+        os.environ["LLM_PROVIDER"] = settings.llm_provider
+    if settings.llm_base_url:
+        os.environ["LLM_BASE_URL"] = settings.llm_base_url
+    if settings.llm_consent is not None:
+        os.environ["LLM_DATA_CONSENT"] = (
+            "true" if settings.llm_consent else "false"
+        )
 
 
 class SettingsLoadError(RuntimeError):
@@ -136,6 +166,8 @@ def load_runtime_settings() -> bool:
         or settings.cursor_model
         or settings.llm_api_key
         or settings.llm_model
+        or settings.llm_provider
+        or settings.llm_base_url
     ):
         print(
             f"[agent] System settings at {base_url}/system-settings returned no credentials; "
@@ -150,8 +182,9 @@ def load_runtime_settings() -> bool:
             f"[agent] Provider: Cursor SDK (model={settings.cursor_model or 'default'})"
         )
     elif settings.llm_api_key:
+        provider = settings.llm_provider or "openai"
         print(
-            f"[agent] Provider: OpenAI-compatible API "
+            f"[agent] Provider: {provider} "
             f"(model={settings.llm_model or 'default'})"
         )
     return True

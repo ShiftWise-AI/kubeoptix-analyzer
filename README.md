@@ -52,7 +52,7 @@ Both entry points invoke the same report-generation pipeline. The API runs one n
 
 ## Architecture & Ecosystem Role
 
-Analyzer consumes artifacts collected by [KubeOptix Harvester](https://github.com/ShiftWise-AI/kubeoptix-harvester). Its CLI and HTTP API invoke the same report-generation pipeline. For the CLI, Cursor SDK is selected when `CURSOR_API_KEY` is available; an OpenAI-compatible provider is selected when `LLM_API_KEY` is available; `--llm` explicitly selects Cursor SDK. Provider selection is delegated to the same CLI script by the API.
+Analyzer consumes artifacts collected by [KubeOptix Harvester](https://github.com/ShiftWise-AI/kubeoptix-harvester). Its CLI and HTTP API invoke the same report-generation pipeline. Cursor SDK remains the default SDK path when `CURSOR_API_KEY` is available. External providers are selected with `LLM_PROVIDER`; supported values are `openai`, `gemini`, `anthropic`, and `xai` (`grok` and provider aliases are also accepted). `--llm` explicitly selects Cursor SDK.
 
 ```text
 Collected artifacts
@@ -73,7 +73,7 @@ flowchart LR
     Artifacts --> Analyzer[KubeOptix Analyzer]
     CLI[CLI] --> Analyzer
     API[HTTP API] --> Analyzer
-    Analyzer --> Providers[Optional Cursor or OpenAI-compatible provider]
+    Analyzer --> Providers[Optional Cursor, OpenAI, Gemini, Anthropic, or xAI/Grok provider]
     Analyzer --> Reports[Markdown reports and PNG visualizations]
     Reports --> Dashboard[KubeOptix Dashboard]
 ```
@@ -144,6 +144,22 @@ CURSOR_MODEL=default
 LLM_API_KEY=
 LLM_BASE_URL=https://api.openai.com/v1
 LLM_MODEL=gpt-4o-mini
+LLM_PROVIDER=openai
+
+# Gemini
+# LLM_PROVIDER=gemini
+# GEMINI_API_KEY=
+# LLM_MODEL=gemini-2.0-flash
+
+# Anthropic
+# LLM_PROVIDER=anthropic
+# ANTHROPIC_API_KEY=
+# LLM_MODEL=claude-3-5-sonnet-latest
+
+# xAI/Grok
+# LLM_PROVIDER=xai
+# XAI_API_KEY=
+# LLM_MODEL=grok-2-latest
 ```
 
 `SYSTEM_SETTINGS_URL` points to a service exposing `GET /system-settings`. The analyzer reads `cursorApiKey`, `cursorModel`, `llmApiKey`, `llmModel`, and `status` from its JSON response. When the URL is configured locally but unavailable, the application warns and falls back to `.env`. In a container or OpenShift, an unreachable or missing system-settings service stops startup rather than silently continuing.
@@ -162,6 +178,11 @@ The following runtime variables are also supported:
 | `LLM_API_KEY` | For compatible API | — | OpenAI-compatible API credential |
 | `LLM_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
 | `LLM_MODEL` | No | `gpt-4o-mini` | OpenAI-compatible model identifier |
+| `LLM_PROVIDER` | No | `openai` | `openai`, `gemini`, `anthropic`, or `xai` |
+| `GEMINI_API_KEY` | For Gemini | — | Gemini/Google provider credential |
+| `ANTHROPIC_API_KEY` | For Anthropic | — | Anthropic provider credential |
+| `XAI_API_KEY` | For xAI/Grok | — | xAI provider credential |
+| `LLM_DATA_CONSENT` | No | `true` | Set to `false` to disable sending artifacts to an external LLM |
 | `KUBEOPTIX_API_HOST` | No | `0.0.0.0` | HTTP bind address |
 | `KUBEOPTIX_API_PORT` | No | `8000` | HTTP port |
 | `KUBEOPTIX_RUN_SCRIPT` | No | `run-ocp.sh` | Script invoked by the API for each namespace |
@@ -171,6 +192,27 @@ The following runtime variables are also supported:
 | `AGENT_MAX_ITERATIONS` | No | `20` | Maximum LLM/tool iterations |
 | `AGENT_MAX_FILE_CHARS` | No | `20000` | Maximum file content read by the agent |
 | `SYSTEM_SETTINGS_TIMEOUT_S` | No | `30` | System Settings API timeout |
+
+### LLM provider capabilities and data handling
+
+The configured provider receives the selected artifacts, prompts, and tool results
+during analysis. Enable LLM-assisted analysis only after the required consent or
+data-handling approval. Provider credentials are read from the System Settings
+runtime contract or environment variables and are never printed by application
+logs. Logs do not include request bodies, provider responses, or artifact contents.
+
+| Provider | Tool calling | Native HTTP format | Model discovery | Typical limits |
+| :--- | :--- | :--- | :--- | :--- |
+| OpenAI / compatible | Supported | Chat Completions | `/models` where supported | Provider output limits and rate limits |
+| Gemini | Supported | `generateContent` function calls | `/models` | Safety blocks and response-token limits |
+| Anthropic | Supported | Messages tool use | `/models` where supported | `max_tokens`, rate limits, and permissions |
+| xAI / Grok | Supported | OpenAI-compatible Chat Completions | `/models` where supported | Provider output limits and rate limits |
+
+`LLM_TIMEOUT_S` defaults to 60 seconds and `LLM_RETRIES` defaults to 2 retries
+for retryable timeouts, rate limits, and server failures. Authentication,
+permission, malformed-response, selected-model mismatch, and response-limit
+errors stop with an actionable provider-specific message. Manual model IDs remain
+supported; account-aware discovery is used when the provider exposes it.
 
 ### Debugging report generation
 
