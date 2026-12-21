@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 
 from agent.system_settings import SettingsLoadError, load_runtime_settings
 from agent.logging_config import configure_logging
+from agent.analysis.discovery import is_namespace_directory_name
 from agent.visualization.report_postprocess import postprocess_report_file
 
 
@@ -29,7 +30,6 @@ logger = logging.getLogger("api")
 
 DEFAULT_ASSESSMENT_DIR = Path("data/assessment")
 DEFAULT_REPORTS_DIR = Path("/app/data/reports")
-WORKNODES_DIRNAME = "worknodes"
 INVALID_NAMESPACES_MSG = (
     "Request body must include 'namespaces' with one or more namespace names."
 )
@@ -251,9 +251,7 @@ def _list_namespace_dirs(assessment_dir: Path) -> list[Path]:
 
     namespaces: list[Path] = []
     for child in sorted(assessment_dir.iterdir()):
-        if not child.is_dir() or child.name.startswith("."):
-            continue
-        if child.name == WORKNODES_DIRNAME:
+        if not child.is_dir() or not is_namespace_directory_name(child.name):
             continue
         if not _has_collected_artifacts(child):
             continue
@@ -442,9 +440,7 @@ def _list_assessment_folder_names(assessment_dir: Path) -> list[str]:
 
     folder_names: list[str] = []
     for child in sorted(assessment_dir.iterdir()):
-        if not child.is_dir() or child.name.startswith("."):
-            continue
-        if child.name == WORKNODES_DIRNAME:
+        if not child.is_dir() or not is_namespace_directory_name(child.name):
             continue
         if not _has_collected_artifacts(child):
             continue

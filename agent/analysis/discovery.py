@@ -12,6 +12,20 @@ from agent.analysis.yaml_util import (
 )
 
 
+NON_NAMESPACE_DIRECTORY_NAMES = frozenset(
+    {"worknodes", "_cluster", "_collection-metadata"}
+)
+
+
+def is_namespace_directory_name(name: str) -> bool:
+    return (
+        bool(name)
+        and not name.startswith(".")
+        and not name.startswith("_")
+        and name not in NON_NAMESPACE_DIRECTORY_NAMES
+    )
+
+
 @dataclass
 class NamespaceArtifacts:
     name: str
@@ -201,21 +215,36 @@ def _discover_namespace_root(root: Path, name: str) -> NamespaceArtifacts:
 
 def discover_namespaces(artifacts_dir: Path) -> list[NamespaceArtifacts]:
     artifacts_dir = artifacts_dir.resolve()
+    if not is_namespace_directory_name(artifacts_dir.name):
+        return []
     # Case 1: the directory itself is a namespace (has resources/ or pods-logs/).
-    if (artifacts_dir / "resources").is_dir() or (artifacts_dir / "pods-logs").is_dir():
+    if (
+        (artifacts_dir / "resources").is_dir()
+        or (artifacts_dir / "apps").is_dir()
+        or (artifacts_dir / "pods-logs").is_dir()
+    ):
         return [_discover_namespace_root(artifacts_dir, artifacts_dir.name)]
 
     namespaces: list[NamespaceArtifacts] = []
     for child in sorted(artifacts_dir.iterdir()):
-        if not child.is_dir() or child.name.startswith("."):
+        if not child.is_dir() or not is_namespace_directory_name(child.name):
             continue
         if (child / "resources").is_dir() or (child / "apps").is_dir() or (
             child / "pods-logs"
         ).is_dir():
             namespaces.append(_discover_namespace_root(child, child.name))
     if not namespaces:
-        # Fallback: treat the root as a generic namespace.
-        namespaces.append(_discover_namespace_root(artifacts_dir, artifacts_dir.name))
+        fallback = _discover_namespace_root(artifacts_dir, artifacts_dir.name)
+        direct_yaml_files = [
+            path for path in fallback.yaml_files
+            if path.parent == artifacts_dir
+        ]
+        direct_log_files = [
+            path for path in fallback.log_files
+            if path.parent == artifacts_dir
+        ]
+        if direct_yaml_files or direct_log_files:
+            namespaces.append(fallback)
     return namespaces
 
 

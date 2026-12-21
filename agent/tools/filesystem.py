@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from agent.analysis.discovery import is_namespace_directory_name
 from agent.tools.base import FunctionTool, object_schema
 
 
@@ -64,7 +65,8 @@ def build_filesystem_tools(
 
         # Multi-namespace layout: subdirs are namespaces.
         namespaces = sorted(
-            p for p in target.iterdir() if p.is_dir() and not p.name.startswith(".")
+            p for p in target.iterdir()
+            if p.is_dir() and is_namespace_directory_name(p.name)
         )
         if not namespaces:
             # Fallback: simple listing.
