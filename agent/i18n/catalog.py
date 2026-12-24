@@ -8,6 +8,42 @@ def msg(pt: str, en: str, es: str, it: str) -> dict[str, str]:
 
 
 MESSAGES: dict[str, dict[str, str]] = {
+    "prompt.structured_contract": msg(
+        "Resposta: JSON estrito quando houver um schema fornecido. Não gere Markdown livre nem conte manifests brutos. Ancore claims em RES-* e S-* e não invente workloads ou recursos.",
+        "Response: strict JSON when a schema is provided. Do not generate free-form Markdown or raw manifest counts. Anchor claims in RES-* and S-* and do not invent workloads or resources.",
+        "Respuesta: JSON estricto cuando se proporcione un schema. No genere Markdown libre ni manifiestos completos. Ancle los claims en RES-* y S-* y no invente workloads ni recursos.",
+        "Risposta: JSON rigoroso quando viene fornito uno schema. Non generare Markdown libero né conteggi grezzi dei manifest. Ancorare le claim in RES-* e S-* e non inventare workload o risorse.",
+    ),
+    "llm.correlation_title": msg(
+        "Correlação sistêmica de riscos",
+        "Systemic risk correlation",
+        "Correlación sistémica de riesgos",
+        "Correlazione sistemica dei rischi",
+    ),
+    "llm.fallback_synthesis": msg(
+        "Síntese determinística do namespace {namespace}; contadores coletados: {counts}.",
+        "Deterministic synthesis of namespace {namespace}; collected counters: {counts}.",
+        "Síntesis determinística del namespace {namespace}; contadores recopilados: {counts}.",
+        "Sintesi deterministica del namespace {namespace}; contatori raccolti: {counts}.",
+    ),
+    "llm.degraded": msg(
+        "Análise assistida por LLM: Degradada (fallback determinístico — {reason}).",
+        "LLM-assisted analysis: Degraded (deterministic fallback — {reason}).",
+        "Análisis asistido por LLM: Degradado (fallback determinístico — {reason}).",
+        "Analisi assistita da LLM: Degradata (fallback deterministico — {reason}).",
+    ),
+    "llm.fallback_redistribution": msg(
+        "A distribuição foi calculada exclusivamente pelo grafo determinístico; nenhum workload foi movido pelo LLM.",
+        "The distribution is calculated exclusively by the deterministic graph; no workload was moved by the LLM.",
+        "La distribución se calculó exclusivamente mediante el grafo determinístico; el LLM no movió workloads.",
+        "La distribuzione è calcolata esclusivamente dal grafo deterministico; nessun workload è stato spostato dall'LLM.",
+    ),
+    "llm.fallback_conclusion": msg(
+        "Conclui-se com os dados coletados, sem inferir uso real de recursos quando métricas de pods não estão disponíveis.",
+        "The conclusion uses collected evidence only and does not infer real resource usage when pod metrics are unavailable.",
+        "La conclusión usa únicamente los datos recopilados y no infiere uso real de recursos cuando las métricas de pods no están disponibles.",
+        "La conclusione usa solo i dati raccolti e non deduce l'utilizzo reale delle risorse quando le metriche dei pod non sono disponibili.",
+    ),
     "yes": msg("sim", "yes", "sí", "sì"),
     "no": msg("não", "no", "no", "no"),
     "viz.figure_question": msg(

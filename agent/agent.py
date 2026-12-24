@@ -28,6 +28,16 @@ from agent.visualization.pregenerate import (
     format_visualization_metadata,
     generate_all_visualizations,
 )
+from agent.assessment_enrichment import (
+    EnrichmentValidationError,
+    build_assessment_fact_model,
+    deterministic_correlations,
+    fallback_enrichment,
+    enrichment_schema,
+    sanitize_llm_payload,
+    validate_enrichment_payload,
+)
+from agent.prompts import build_enrichment_messages
 
 logger = logging.getLogger(__name__)
 
@@ -94,21 +104,50 @@ def run_assessment(
     schemas = openai_tool_schemas(tools)
 
     inventory = _initial_inventory(artifacts_dir, settings.max_file_chars)
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": build_system_prompt()},
-        {
-            "role": "user",
-            "content": build_user_prompt(
-                str(artifacts_dir),
-                inventory,
-                viz_catalog,
-            ),
-        },
-    ]
-
+    fact_model = build_assessment_fact_model(artifacts_dir)
+    fact_payload = sanitize_llm_payload(fact_model.as_payload())
+    enrichment = fallback_enrichment(fact_model, "provedor não respondeu")
+    llm_status = t("llm.degraded", reason="provedor não respondeu")
     llm = LLMClient(settings)
     if hasattr(llm, "validate_model"):
         llm.validate_model()
+    try:
+        structured_messages = build_enrichment_messages(
+            fact_payload,
+            enrichment_schema(),
+        )
+        if hasattr(llm, "chat_json"):
+            raw_enrichment = llm.chat_json(
+                structured_messages,
+                enrichment_schema(),
+            )
+        else:
+            raise EnrichmentValidationError("provedor não suporta enriquecimento JSON")
+        enrichment = validate_enrichment_payload(raw_enrichment, fact_model)
+        llm_status = "LLM structured enrichment active"
+    except EnrichmentValidationError as exc:
+        enrichment = fallback_enrichment(fact_model, f"JSON inválido: {exc}")
+        llm_status = t("llm.degraded", reason=f"JSON inválido: {exc}")
+    except Exception as exc:
+        enrichment = fallback_enrichment(fact_model, str(exc) or exc.__class__.__name__)
+        llm_status = t("llm.degraded", reason=str(exc) or exc.__class__.__name__)
+    report.llm_status = llm_status
+
+    report.add_section(
+        t("prompt.section.executive"),
+        enrichment["executive_synthesis"],
+    )
+    report.add_section(
+        t("prompt.section.findings"),
+        f"### 14.1 {t('llm.correlation_title')}\n\n"
+        f"{deterministic_correlations(fact_model)}",
+    )
+    report.add_section(
+        t("prompt.section.conclusion"),
+        enrichment["conclusion_summary"],
+    )
+
+    messages: list[dict[str, Any]] = structured_messages
     print(f"[agent] Artifacts: {artifacts_dir}")
     print(f"[agent] Model: {settings.llm_model}")
     print(f"[agent] Tools: {', '.join(registry)}")
@@ -116,11 +155,13 @@ def run_assessment(
     incomplete_sections: list[str] = []
 
     for iteration in range(1, settings.max_iterations + 1):
+        if hasattr(llm, "chat_json"):
+            break
         print(f"[agent] Iteration {iteration}/{settings.max_iterations}")
         started_at = time.monotonic()
         logger.debug("Starting LLM request iteration=%s model=%s messages=%s",
                      iteration, settings.llm_model, len(messages))
-        response = llm.chat(messages, tools=schemas)
+        response = llm.chat(messages, tools=None)
         logger.debug("LLM request returned iteration=%s elapsed_s=%.1f",
                      iteration, time.monotonic() - started_at)
         choice = response.choices[0]

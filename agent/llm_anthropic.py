@@ -15,6 +15,7 @@ from agent.llm_common import (
     LLMModelMismatchError,
     LLMPermissionError,
     LLMResponseLimitError,
+    sanitize_schema,
     _text_response,
     _tool_call,
 )
@@ -86,7 +87,9 @@ class AnthropicProvider(HTTPProvider):
                 {
                     "name": tool["function"]["name"],
                     "description": tool["function"].get("description", ""),
-                    "input_schema": tool["function"].get("parameters", {"type": "object", "properties": {}}),
+                    "input_schema": sanitize_schema(
+                        tool["function"].get("parameters", {"type": "object", "properties": {}})
+                    ),
                 }
                 for tool in tools
                 if isinstance(tool.get("function"), dict)
