@@ -141,6 +141,39 @@ class VisualizationPlacementTests(unittest.TestCase):
         self.assertNotIn("## Visualizações", updated)
         self.assertIn(t("viz.ns_architecture", namespace="beta"), architecture)
 
+    def test_llm_section_replaces_duplicate_pregenerated_section(self) -> None:
+        pregenerated = NamespaceVisualizations(
+            "alpha",
+            _image("alpha-topology"),
+            _image("alpha-memory"),
+            "",
+            "",
+            "",
+        )
+        llm = NamespaceVisualizations(
+            "llm",
+            "",
+            "",
+            "",
+            "",
+            "",
+            llm_sections={
+                "architecture": [
+                    "### Orders architecture\n\n![Orders](report_assets/orders_architecture.png)",
+                ],
+            },
+        )
+
+        sections = [
+            ("3. Arquitetura reversa", "Arquitetura"),
+            ("4. Recursos de CPU e memória", "Recursos"),
+        ]
+        updated = append_missing_visualizations(sections, [pregenerated, llm])
+
+        architecture = next(body for title, body in updated if title.startswith("3."))
+        self.assertIn("orders_architecture", architecture)
+        self.assertNotIn("alpha-topology", architecture)
+
 
 if __name__ == "__main__":
     unittest.main()

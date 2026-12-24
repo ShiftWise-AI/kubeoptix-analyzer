@@ -278,6 +278,11 @@ def append_visualizations_to_markdown(
     if not visualizations:
         return content
 
+    llm_sections = {
+        section_key
+        for viz in visualizations
+        for section_key in (viz.llm_sections or {})
+    }
     image_uri = re.compile(r"!\[[^\]]*\]\((data:image/png;base64,[^)]+)\)")
     specs = (
         ("architecture", "viz.ns_architecture", "topology_md"),
@@ -290,6 +295,8 @@ def append_visualizations_to_markdown(
 
     for viz in visualizations:
         for section_key, heading_key, attr_name in specs:
+            if section_key in llm_sections:
+                continue
             markdown = getattr(viz, attr_name)
             match = image_uri.search(markdown)
             if match is None and section_key != "architecture":
@@ -343,6 +350,11 @@ def append_missing_visualizations(
     if not visualizations:
         return sections
 
+    llm_sections = {
+        section_key
+        for viz in visualizations
+        for section_key in (viz.llm_sections or {})
+    }
     updated = list(sections)
     pending: list[str] = []
     image_uri = re.compile(r"!\[[^\]]*\]\((data:image/png;base64,[^)]+)\)")
@@ -373,6 +385,8 @@ def append_missing_visualizations(
 
     for viz in visualizations:
         for section_key, heading_key, attr_names in section_visualizations:
+            if section_key in llm_sections:
+                continue
             markdown = getattr(viz, attr_names[0])
             match = image_uri.search(markdown)
             if match is None and section_key != "architecture":

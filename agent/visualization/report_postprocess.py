@@ -44,16 +44,17 @@ def postprocess_report_file(
         assets_dir = report_dir / f"llm-{namespace}_assets"
         assets_dir.mkdir(parents=True, exist_ok=True)
         source_assets = artifacts_dir / "report_assets"
+        content = report_file.read_text(encoding="utf-8")
+        referenced_pngs = set(re.findall(r"\./report_assets/([^)\s]+\.png)", content))
         if source_assets.is_dir():
             for source in sorted(source_assets.iterdir()):
                 if (
                     source.is_file()
                     and not source.is_symlink()
                     and source.suffix.lower() == ".png"
-                    and source.name.startswith(f"{namespace}_")
+                    and source.name in referenced_pngs
                 ):
                     (assets_dir / source.name).write_bytes(source.read_bytes())
-        content = report_file.read_text(encoding="utf-8")
         content = re.sub(
             r"\(\./report_assets/([^)]+)\)",
             lambda match: f"(./llm-{namespace}_assets/{match.group(1)})",
