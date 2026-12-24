@@ -422,6 +422,7 @@ The service listens on `http://0.0.0.0:8000` by default. It exposes:
 | `GET` | `/analysis/status` | Returns the richer structured status payload including progress, phase, and current file |
 | `GET` | `/assessment/folders` or `/assessment/namespaces` | Lists namespace folders under the assessment directory |
 | `GET` | `/reports` or `/reports/files` | Lists generated report files and timestamps |
+| `GET` | `/llm-reports.zip` | Downloads completed LLM reports, appendices, and namespace assets |
 | `POST` | `/run` | Analyzes one or more namespaces sequentially |
 | `DELETE` | `/reports` | Deletes all entries in the report directory |
 
@@ -434,6 +435,12 @@ curl -X POST http://localhost:8000/run \
 ```
 
 The response contains the selected namespaces, input/output directories, invoked command, exit code, stdout, stderr, and report path for each namespace. A successful run returns HTTP 200; a run with one or more namespace failures returns HTTP 500. Poll `/status` for the legacy integer while `/analysis/status` exposes the richer phase and current file details; use `/reports` to discover generated files.
+
+For each validated namespace, completed reports use `llm-<namespace>.md`,
+`llm-<namespace>_appendix.md`, and `llm-<namespace>_assets/`. The namespace
+name is preserved; for example, `prod` and `llm-prod` remain distinct.
+Namespace names must be DNS-label-safe lowercase names. Legacy `<namespace>.md`
+files remain readable and are not renamed or overwritten.
 
 ## Development & Testing
 

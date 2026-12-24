@@ -18,7 +18,15 @@ from agent.analysis.worknodes import discover_worknodes
 from agent.analysis.yaml_util import format_cpu_m, format_mem_mi
 from agent.i18n import t
 from agent.report_sections import REQUIRED_SECTION_KEYS, find_report_section
-from agent.visualization.pregenerate import NamespaceVisualizations, finalize_report_markdown
+from agent.visualization.markdown import (
+    image_search_dirs,
+    strip_unresolvable_image_refs,
+)
+from agent.visualization.pregenerate import (
+    NamespaceVisualizations,
+    append_visualizations_to_markdown,
+    finalize_report_markdown,
+)
 
 _DETAIL_KEYS = ("architecture", "inventory", "resources", "configmaps", "observability")
 _INVALID_MARKDOWN = re.compile(
@@ -218,13 +226,38 @@ class ReportBuilder:
         visualizations: list[NamespaceVisualizations] | None = None,
     ) -> Path:
         appendix = out.with_name(f"{out.stem}_appendix.md")
-        content = finalize_report_markdown(
-            self.render(appendix.name),
-            artifacts_dir=self.artifacts_dir,
-            report_dir=out.parent,
-            visualizations=visualizations,
-        )
         appendix_content = self.render_appendix(out.name)
+        if out.stem.startswith("llm-"):
+            namespace = out.stem[len("llm-"):]
+            assets_dir = out.parent / f"llm-{namespace}_assets"
+            assets_dir.mkdir(parents=True, exist_ok=True)
+
+            source_assets = self.artifacts_dir / "report_assets"
+            if source_assets.is_dir():
+                prefix = f"{namespace}_"
+                for source in sorted(source_assets.iterdir()):
+                    if source.is_file() and not source.is_symlink() and source.suffix.lower() == ".png":
+                        if source.name.startswith(prefix) or namespace == self.artifacts_dir.name:
+                            (assets_dir / source.name).write_bytes(source.read_bytes())
+
+            content = strip_unresolvable_image_refs(
+                self.render(appendix.name),
+                search_dirs=image_search_dirs(self.artifacts_dir, out.parent),
+            )
+            if visualizations:
+                content = append_visualizations_to_markdown(content, visualizations)
+            content = re.sub(
+                r"\(\./report_assets/([^)]+)\)",
+                lambda match: f"(./llm-{namespace}_assets/{match.group(1)})",
+                content,
+            )
+        else:
+            content = finalize_report_markdown(
+                self.render(appendix.name),
+                artifacts_dir=self.artifacts_dir,
+                report_dir=out.parent,
+                visualizations=visualizations,
+            )
         validate_report_markdown(content)
         validate_report_markdown(appendix_content)
         out.parent.mkdir(parents=True, exist_ok=True)
