@@ -30,10 +30,11 @@ def _layout(
     elements: list[dict],
     relationships: list[dict],
     direction: str,
+    element_sizes: Mapping[str, tuple[float, float]],
 ) -> tuple[dict[str, tuple[float, float]], int, int]:
     ids = [element["id"] for element in elements]
     if not ids:
-        raise VisualizationRenderError("layout: the visualization has no elements")
+        return {}, 800, 360
 
     indegree = {element_id: 0 for element_id in ids}
     adjacency: dict[str, list[str]] = defaultdict(list)
@@ -61,27 +62,37 @@ def _layout(
     element_by_id = {element["id"]: element for element in elements}
     positions: dict[str, tuple[float, float]] = {}
     if direction == "TB":
-        by_row: dict[int, list[str]] = defaultdict(list)
-        for element_id in ids:
-            by_row[layers[element_id] // 1].append(element_id)
-        row_count = max(len(group) for group in by_row.values())
-        for row, row_ids in sorted(by_row.items()):
-            row_width = max(160, row_count * 220)
-            cursor = (1000 - row_width) / 2
-            for element_id in row_ids:
-                positions[element_id] = (cursor, MARGIN + 88 + row * 130)
-                cursor += 220
-        width = max(800, min(1600, row_count * 220 + MARGIN * 2))
-        height = max(360, len(by_row) * 130 + MARGIN * 2 + 88)
+        columns = min(6, len(ids))
+        rows = (len(ids) + columns - 1) // columns
+        column_width = max((element_sizes[element_id][0] for element_id in ids), default=160) + 24
+        row_height = max((element_sizes[element_id][1] for element_id in ids), default=64) + 42
+        width = max(800, int(MARGIN * 2 + columns * column_width))
+        height = max(360, int(MARGIN * 2 + 88 + rows * row_height))
+        cursor = MARGIN + 24
+        for index, element_id in enumerate(ids):
+            column = index % columns
+            row = index // columns
+            if column == 0:
+                cursor = MARGIN + 24
+            positions[element_id] = (
+                cursor,
+                MARGIN + 88 + row * row_height,
+            )
+            cursor += column_width
     else:
-        columns = 0
+        columns = (len(ids) + 3) // 4
+        rows = min(4, len(ids))
+        column_width = max((element_sizes[element_id][0] for element_id in ids), default=160) + 24
+        row_height = max((element_sizes[element_id][1] for element_id in ids), default=64) + 42
+        width = max(800, int(MARGIN * 2 + columns * column_width))
+        height = max(360, int(MARGIN * 2 + 88 + rows * row_height))
         for index, element_id in enumerate(ids):
             column = index // 4
             row = index % 4
-            positions[element_id] = (MARGIN + 24 + column * 220, MARGIN + 88 + row * 130)
-            columns = column + 1
-        width = max(800, min(20000, columns * 220 + MARGIN * 2))
-        height = max(360, min(20000, min(4, len(ids)) * 130 + MARGIN * 2 + 88))
+            positions[element_id] = (
+                MARGIN + 24 + column * column_width,
+                MARGIN + 88 + row * row_height,
+            )
 
     if len(positions) != len(element_by_id):
         raise VisualizationRenderError("layout: invalid or unresolved element positions")
@@ -121,13 +132,19 @@ def render_specification_png(
     values = list(visualization["values"])
     layout = visualization["layout"]
 
+    element_sizes = {
+        str(element["id"]): _text_box(str(element["label"]))
+        for element in elements
+    }
     positions, width, height = _layout(
         elements,
         relationships,
         layout["direction"],
+        element_sizes,
     )
+    values_top = height
     if values:
-        height = max(height, MARGIN + 88 + len(values) * 34 + MARGIN)
+        height += MARGIN + len(values) * 34
 
     drawing = drawsvg.Drawing(width, height, origin=(0, 0))
     drawing.append(drawsvg.Rectangle(0, 0, width, height, fill=WHITE))
@@ -140,11 +157,9 @@ def render_specification_png(
         font_weight="bold",
     ))
 
-    element_sizes: dict[str, tuple[float, float]] = {}
     for element in elements:
         x, y = positions[element["id"]]
         node_width, node_height = _text_box(str(element["label"]))
-        element_sizes[element["id"]] = (node_width, node_height)
         drawing.append(drawsvg.Rectangle(
             x,
             y,
@@ -201,7 +216,7 @@ def render_specification_png(
         bar_x = MARGIN
         bar_width = width - MARGIN * 2
         max_value = max((float(value["value"]) for value in values), default=1.0)
-        y = MARGIN + 88
+        y = values_top + MARGIN + 18
         for value in values:
             numeric = float(value["value"])
             fill = "#0066CC"
@@ -238,3 +253,7 @@ def render_specification_png(
         image.load()
         if image.format != "PNG":
             raise VisualizationRenderError("layout: renderer did not produce PNG")
+        if image.size != (width, height):
+            raise VisualizationRenderError("layout: renderer returned incorrect dimensions")
+        if image.convert("RGB").getpixel((0, 0)) != (255, 255, 255):
+            raise VisualizationRenderError("layout: PNG background is not white")

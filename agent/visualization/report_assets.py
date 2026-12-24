@@ -122,6 +122,7 @@ class ReportAssets:
         if status == "unavailable":
             return "", t("viz.source_unavailable")
         output = self.output_path(viz_id)
+        output.unlink(missing_ok=True)
         try:
             render_specification_png(visualization, output)
         except VisualizationRenderError as exc:
