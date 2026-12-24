@@ -47,6 +47,27 @@ class NamespaceArtifacts:
     clusterserviceversions: list[Path] = field(default_factory=list)
     subscriptions: list[Path] = field(default_factory=list)
     packagemanifests: list[Path] = field(default_factory=list)
+    resource_files: list[Path] = field(default_factory=list)
+    daemonsets: list[Path] = field(default_factory=list)
+    deploymentconfigs: list[Path] = field(default_factory=list)
+    jobs: list[Path] = field(default_factory=list)
+    cronjobs: list[Path] = field(default_factory=list)
+    replicasets: list[Path] = field(default_factory=list)
+    resourcequotas: list[Path] = field(default_factory=list)
+    limitranges: list[Path] = field(default_factory=list)
+    poddisruptionbudgets: list[Path] = field(default_factory=list)
+    networkpolicies: list[Path] = field(default_factory=list)
+    endpointslices: list[Path] = field(default_factory=list)
+    nodes: list[Path] = field(default_factory=list)
+    pvcs: list[Path] = field(default_factory=list)
+    ingresses: list[Path] = field(default_factory=list)
+    roles: list[Path] = field(default_factory=list)
+    rolebindings: list[Path] = field(default_factory=list)
+    clusterroles: list[Path] = field(default_factory=list)
+    clusterrolebindings: list[Path] = field(default_factory=list)
+    secrets: list[Path] = field(default_factory=list)
+    events: list[Path] = field(default_factory=list)
+    quantum_files: list[Path] = field(default_factory=list)
 
 
 def _glob_resource_dirs(resources: Path, *names: str) -> list[Path]:
@@ -119,18 +140,59 @@ def _discover_namespace_root(root: Path, name: str) -> NamespaceArtifacts:
             for path in root.rglob("*")
             if path.is_file() and path.suffix.lower() in {".yaml", ".yml"}
         ),
+        quantum_files=sorted(
+            path
+            for path in root.rglob("evidence.json")
+        ),
     )
     resources = root / "resources"
     if resources.is_dir():
+        ns.resource_files = sorted(
+            path for path in resources.rglob("*")
+            if path.is_file() and path.suffix.lower() in {".yaml", ".yml"}
+        )
         ns.deployments = _glob_resource_dirs(
             resources,
             "deployments.apps",
             "deployments",
-            "deploymentconfigs.apps.openshift.io",
-            "deploymentconfigs",
             "statefulsets.apps",
             "statefulsets",
         )
+        ns.deploymentconfigs = _glob_resource_dirs(
+            resources, "deploymentconfigs.apps.openshift.io", "deploymentconfigs"
+        )
+        ns.daemonsets = _glob_resource_dirs(resources, "daemonsets.apps", "daemonsets")
+        ns.jobs = _glob_resource_dirs(resources, "jobs.batch", "jobs")
+        ns.cronjobs = _glob_resource_dirs(resources, "cronjobs.batch", "cronjobs")
+        ns.replicasets = _glob_resource_dirs(resources, "replicasets.apps", "replicasets")
+        ns.resourcequotas = _glob_resource_dirs(resources, "resourcequotas", "resourcequotas.v1")
+        ns.limitranges = _glob_resource_dirs(resources, "limitranges")
+        ns.poddisruptionbudgets = _glob_resource_dirs(
+            resources, "poddisruptionbudgets.policy", "poddisruptionbudgets"
+        )
+        ns.networkpolicies = _glob_resource_dirs(
+            resources, "networkpolicies.networking.k8s.io", "networkpolicies"
+        )
+        ns.endpointslices = _glob_resource_dirs(
+            resources, "endpointslices.discovery.k8s.io", "endpointslices"
+        )
+        ns.nodes = _glob_resource_dirs(resources, "nodes")
+        ns.pvcs = _glob_resource_dirs(resources, "persistentvolumeclaims", "pvcs")
+        ns.ingresses = _glob_resource_dirs(
+            resources, "ingresses.networking.k8s.io", "ingresses"
+        )
+        ns.roles = _glob_resource_dirs(resources, "roles.rbac.authorization.k8s.io", "roles")
+        ns.rolebindings = _glob_resource_dirs(
+            resources, "rolebindings.rbac.authorization.k8s.io", "rolebindings"
+        )
+        ns.clusterroles = _glob_resource_dirs(
+            resources, "clusterroles.rbac.authorization.k8s.io", "clusterroles"
+        )
+        ns.clusterrolebindings = _glob_resource_dirs(
+            resources, "clusterrolebindings.rbac.authorization.k8s.io", "clusterrolebindings"
+        )
+        ns.secrets = _glob_resource_dirs(resources, "secrets")
+        ns.events = _glob_resource_dirs(resources, "events")
         ns.services = _glob_resource_dirs(resources, "services")
         ns.routes = _glob_resource_dirs(
             resources, "routes.route.openshift.io", "routes"
@@ -166,6 +228,26 @@ def _discover_namespace_root(root: Path, name: str) -> NamespaceArtifacts:
             resources,
             "packagemanifests.packages.operators.coreos.com",
             "packagemanifests",
+            "resource_files",
+            "daemonsets",
+            "deploymentconfigs",
+            "jobs",
+            "cronjobs",
+            "replicasets",
+            "resourcequotas",
+            "limitranges",
+            "poddisruptionbudgets",
+            "networkpolicies",
+            "endpointslices",
+            "nodes",
+            "pvcs",
+            "ingresses",
+            "roles",
+            "rolebindings",
+            "clusterroles",
+            "clusterrolebindings",
+            "secrets",
+            "events",
         )
 
     for logs_dir_name in ("pods-logs", "pod-logs"):
@@ -218,6 +300,8 @@ def _discover_namespace_root(root: Path, name: str) -> NamespaceArtifacts:
 
 def discover_namespaces(artifacts_dir: Path) -> list[NamespaceArtifacts]:
     artifacts_dir = artifacts_dir.resolve()
+    if not artifacts_dir.is_dir():
+        return []
     # Case 1: the directory itself is a namespace (has resources/ or pods-logs/).
     if (
         (artifacts_dir / "resources").is_dir()

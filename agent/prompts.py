@@ -6,7 +6,17 @@ from agent.i18n import t
 
 
 def build_system_prompt() -> str:
-    return f"{t('prompt.system')}\n\n{t('prompt.report_contract')}"
+    from agent.report_sections import CONTRACT_SECTION_KEYS
+
+    sections = "\n".join(
+        f"{index}. {t(f'prompt.section.{key}')}"
+        for index, key in enumerate(CONTRACT_SECTION_KEYS, start=1)
+    )
+    return (
+        f"{t('prompt.system')}\n\n"
+        f"{t('prompt.report_contract')}\n\n"
+        f"{sections}"
+    )
 
 
 def build_user_prompt(

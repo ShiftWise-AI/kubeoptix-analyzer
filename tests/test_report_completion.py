@@ -17,6 +17,7 @@ from agent.prompts import build_system_prompt
 from agent.report_sections import (
     REQUIRED_SECTION_KEYS,
     missing_required_sections,
+    CONTRACT_SECTION_KEYS,
 )
 from agent.tools.base import FunctionTool
 from agent.tools import build_report_tools
@@ -157,7 +158,7 @@ Resumo curto sem as seções detalhadas.
                 (f"{index}. {t(f'prompt.section.{key}')}", "Conteúdo.")
                 for index, key in enumerate(_SECTION_KEYS, start=1)
             ]), [])
-            for index, key in enumerate(_SECTION_KEYS, start=1):
+            for index, key in enumerate(CONTRACT_SECTION_KEYS, start=1):
                 self.assertIn(f"{index}. {t(f'prompt.section.{key}')}", report)
             self.assertNotIn(t("report.incomplete_title"), report)
 
@@ -294,7 +295,7 @@ Resumo curto sem as seções detalhadas.
                 appendix = (root / "demo_appendix.md").read_text(encoding="utf-8")
                 positions = [
                     main.index(f"## {index}. {t(f'prompt.section.{key}')}")
-                    for index, key in enumerate(_SECTION_KEYS, 1)
+                    for index, key in enumerate(CONTRACT_SECTION_KEYS, 1)
                 ]
                 self.assertEqual(positions, sorted(positions))
                 self.assertIn("demo_appendix.md#", main)

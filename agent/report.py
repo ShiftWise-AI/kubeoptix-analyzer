@@ -17,7 +17,11 @@ from agent.analysis.topology import analyze_topology
 from agent.analysis.worknodes import discover_worknodes
 from agent.analysis.yaml_util import format_cpu_m, format_mem_mi
 from agent.i18n import t
-from agent.report_sections import REQUIRED_SECTION_KEYS, find_report_section
+from agent.report_sections import (
+    CONTRACT_SECTION_KEYS,
+    REQUIRED_SECTION_KEYS,
+    find_report_section,
+)
 from agent.visualization.markdown import (
     image_search_dirs,
     strip_unresolvable_image_refs,
@@ -37,6 +41,8 @@ _INVALID_MARKDOWN = re.compile(
 
 
 def _heading(key: str) -> str:
+    if key in CONTRACT_SECTION_KEYS:
+        return f"{CONTRACT_SECTION_KEYS.index(key) + 1}. {t(f'prompt.section.{key}')}"
     return f"{REQUIRED_SECTION_KEYS.index(key) + 1}. {t(f'prompt.section.{key}')}"
 
 
@@ -144,52 +150,179 @@ class ReportBuilder:
 
     def render(self, appendix_filename: str | None = None) -> str:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        lines = [
-            t("report.title"), "", t("report.generated", when=now),
-            t("report.artifacts", path=self.artifacts_dir), "", t("report.scope"), "",
-        ]
-        if not self.sections:
-            lines.extend([t("report.no_sections"), "", t("report.no_sections_body"), ""])
-            return "\n".join(lines)
-
         namespaces = discover_namespaces(self.artifacts_dir)
-        if namespaces:
-            names = ", ".join(f"`{ns.name}`" for ns in namespaces)
-            lines.extend([t("report.namespaces", names=names), ""])
+        names = ", ".join(f"`{ns.name}`" for ns in namespaces) if namespaces else "—"
+        language = __import__("agent.i18n", fromlist=["get_report_language"]).get_report_language()
+        lines = [
+            "---",
+            f"title: {t('report.title').lstrip('# ').strip()}",
+            f"lang: {language}",
+            f"babel-lang: {language}",
+            "dir: ltr",
+            "---",
+            "",
+            "| " + " | ".join((
+                t("report.header_namespace"),
+                t("report.header_generated"),
+                t("report.header_version"),
+                t("report.header_provider"),
+                t("report.header_workloads"),
+                t("report.header_workers"),
+                t("report.header_completeness"),
+            )) + " |",
+            "| :--- | :---: | :---: | :--- | :---: | :---: | :---: |",
+            f"| {names} | {now} | analyzer | local/LLM | — | — | — |",
+            "",
+            f"> **{t('report.scope_block')}:** {t('report.scope')}",
+            "",
+            f"### {t('report.how_to_read')}",
+            "",
+            f"### {t('report.acronyms')}",
+            "",
+            "RES-* · LLM-*",
+            "",
+            f"### {t('report.disclaimer')}",
+            "",
+            t("report.scope"),
+            "",
+            f"### {t('report.navigation')}",
+            "",
+        ]
         remaining = list(self.sections)
-        ordered: list[tuple[str, str, str]] = []
-        for key in REQUIRED_SECTION_KEYS:
-            index = find_report_section(remaining, key)
-            if index is not None:
-                _, body = remaining.pop(index)
-                ordered.append((key, _heading(key), _section_body(body, key)))
-        lines.extend([f"### {t('report.navigation')}", ""])
-        lines.extend(f"- [{title}](#{_anchor(title)})" for _, title, _ in ordered)
+        legacy_map = {
+            "executive": ("executive",),
+            "scope": ("scope",),
+            "namespace_overview": ("inventory",),
+            "inventory": ("inventory",),
+            "resources": ("resources",),
+            "availability": ("resources",),
+            "scheduling": ("architecture",),
+            "storage": (),
+            "exposure": ("architecture",),
+            "security": ("configmaps",),
+            "observability": ("observability",),
+            "operators": ("inventory",),
+            "architecture": ("architecture",),
+            "findings": ("executive",),
+            "action_plan": ("action_plan",),
+            "limitations": (),
+            "conclusion": ("references",),
+        }
+        bodies: dict[str, str] = {}
+        for key in CONTRACT_SECTION_KEYS:
+            body = ""
+            for legacy in legacy_map[key]:
+                index = find_report_section(remaining, legacy)
+                if index is not None:
+                    _, found = remaining.pop(index)
+                    body = _section_body(found, legacy)
+                    break
+            if not body:
+                body = t("report.no_sections_body") if key in {"scope", "limitations"} else ""
+            bodies[key] = body
+        lines.extend(
+            f"- [{_heading(key)}](#{_anchor(_heading(key))})"
+            for key in CONTRACT_SECTION_KEYS
+        )
+        if appendix_filename:
+            lines.append(
+                f"- [{t('report.appendix_a')}]"
+                f"({quote(appendix_filename)}#{_anchor(t('report.appendix_a'))})"
+            )
         lines.append("")
-        for key, title, body in ordered:
-            lines.extend([f"## {title}", "", body, ""])
-            if key in _DETAIL_KEYS:
-                if key != "inventory":
-                    lines.extend([t(f"report.limit.{key}"), ""])
-                has_sources = any(_domain_paths(ns, key) for ns in namespaces)
-                if key == "resources" and not has_sources:
-                    has_sources = discover_worknodes(self.artifacts_dir).source_dir is not None
-                if not has_sources:
-                    lines.extend([t("report.no_sources"), ""])
-                if appendix_filename:
-                    link = f"{quote(appendix_filename)}#{_anchor(title)}"
-                    lines.extend([t("report.appendix_link", appendix=link), ""])
+        for key in CONTRACT_SECTION_KEYS:
+            title = _heading(key)
+            lines.extend([f"## {title}", "", bodies[key], ""])
         for title, body in remaining:
             lines.extend([f"## {title}", "", body, ""])
+        if appendix_filename:
+            lines.extend([f"## {t('report.appendix_a')}", "", f"[{t('report.appendix_b')}](#{_anchor(t('report.appendix_b'))})", "", f"[{t('report.appendix_c')}](#{_anchor(t('report.appendix_c'))})", ""])
         return "\n".join(lines)
 
     def render_appendix(self, report_filename: str) -> str:
-        lines = [t("report.appendix_title"), "", t("report.artifacts", path=self.artifacts_dir), ""]
+        lines = [
+            "---",
+            f"title: {t('report.appendix_title').lstrip('# ').strip()}",
+            f"lang: {__import__('agent.i18n', fromlist=['get_report_language']).get_report_language()}",
+            "dir: ltr",
+            "---",
+            "",
+            t("report.appendix_title"),
+            "",
+            t("report.artifacts", path=self.artifacts_dir),
+            "",
+            f"## {t('report.appendix_a')}",
+            "",
+            "| Source ID | Domínio/objeto | Recurso | Arquivo ou endpoint | Campo/path | Coletado/frescor | Finding |",
+            "| :--- | :--- | :--- | :--- | :--- | :---: | :--- |",
+        ]
         namespaces = discover_namespaces(self.artifacts_dir)
+        source_index = 1
+        for ns in namespaces:
+            for path in sorted(set(ns.yaml_files + ns.log_files)):
+                try:
+                    relative = path.relative_to(self.artifacts_dir)
+                except ValueError:
+                    relative = path
+                lines.append(
+                    f"| S-{source_index:03d} | artifacts | `{ns.name}` | `{relative}` | — | collected | — |"
+                )
+                source_index += 1
+        lines.extend([
+            "",
+            "### Convenções de evidência",
+            "",
+            "S-* identifica uma fonte rastreável; RES-* identifica uma validação determinística.",
+            "",
+            f"## {t('report.appendix_b')}",
+            "",
+            "| Fonte | URL/documento |",
+            "| :--- | :--- |",
+            "| Red Hat OpenShift | https://docs.redhat.com/ |",
+            "| Kubernetes | https://kubernetes.io/docs/ |",
+            "",
+            "### Referências bibliográficas",
+            "",
+            "- Documentação oficial Red Hat OpenShift.",
+            "- Documentação upstream do Kubernetes.",
+            "",
+            "### Ferramentas e métodos",
+            "",
+            "- Análise híbrida determinística + LLM.",
+            "- drawsvg + resvg-py.",
+            "",
+            f"## {t('report.appendix_c')}",
+            "",
+            "| Domínio | Completude | Frescor |",
+            "| :--- | :---: | :---: |",
+            "| Manifestos | — | — |",
+            "| Logs | — | — |",
+            "| Worknodes | — | — |",
+            "| Eventos | — | — |",
+            "",
+            "| Regra | Categoria | Estado |",
+            "| :--- | :--- | :---: |",
+            "| RES-* | CERT/EVENT/NETPOL/PROBE/ARCH/CPU/MEM/RES/QOS/HPA/REPLICA/RBAC/SCC/SCHED/STORAGE/WNODE/WORKLOAD/QUOTA/SECRET | avaliável |",
+            "",
+            "| Metadado LLM | Valor |",
+            "| :--- | :--- |",
+            "| Provedor / modelo | conforme execução |",
+            "| Temperatura | conforme execução |",
+            "| Schema validation | conforme execução |",
+            "| Secrets | não enviados |",
+            "",
+        ])
         for key in _DETAIL_KEYS:
             if find_report_section(self.sections, key) is None:
                 continue
-            title = _heading(key)
+            contract_key = {
+                "architecture": "architecture",
+                "inventory": "inventory",
+                "resources": "resources",
+                "configmaps": "security",
+                "observability": "observability",
+            }[key]
+            title = _heading(contract_key)
             link = f"{quote(report_filename)}#{_anchor(title)}"
             lines.extend([f"## {title}", "", t("report.appendix_return", report=link), ""])
             found = False
