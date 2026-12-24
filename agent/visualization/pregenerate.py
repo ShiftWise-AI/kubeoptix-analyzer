@@ -40,6 +40,7 @@ class NamespaceVisualizations:
     cpu_chart_md: str
     errors_by_app_md: str
     errors_by_category_md: str
+    llm_sections: dict[str, list[str]] | None = None
 
 
 def visualization_source_inventory(
@@ -213,6 +214,31 @@ def format_visualization_metadata(
 ) -> str:
     figures = []
     for viz in visualizations:
+        if viz.llm_sections:
+            for blocks in viz.llm_sections.values():
+                for block in blocks:
+                    match = re.search(r"\((?:\./)?report_assets/([^)]+\.png)\)", block)
+                    if match is None:
+                        continue
+                    filename = match.group(1)
+                    viz_id = Path(filename).stem
+                    path = assets.output_path(viz_id)
+                    exists = path.is_file()
+                    width = height = None
+                    if exists:
+                        with Image.open(path) as image:
+                            width, height = image.size
+                    figures.append({
+                        "namespace": "",
+                        "id": viz_id,
+                        "filename": filename,
+                        "path": assets.image_relpath(viz_id),
+                        "size_bytes": path.stat().st_size if exists else None,
+                        "width": width,
+                        "height": height,
+                        "status": "ready" if exists else "missing",
+                    })
+            continue
         for suffix in (
             "topology",
             "mem_limits_by_app",
@@ -286,6 +312,20 @@ def append_visualizations_to_markdown(
             )
             content = append_to_markdown_report_section(content, section_key, block)
 
+        for section_key, blocks in (viz.llm_sections or {}).items():
+            body = markdown_report_section_body(content, section_key)
+            if body is None:
+                pending.extend(blocks)
+                continue
+            for block in blocks:
+                if block in body:
+                    continue
+                content = append_to_markdown_report_section(
+                    content,
+                    section_key,
+                    block,
+                )
+
     if pending:
         pending_markdown = "\n\n".join(pending)
         content = (
@@ -351,6 +391,18 @@ def append_missing_visualizations(
                 continue
             block = f"{heading}\n\n{markdown.strip()}"
             updated[index] = (title, f"{body.rstrip()}\n\n{block}".strip())
+
+        for section_key, blocks in (viz.llm_sections or {}).items():
+            index = find_report_section(updated, section_key)
+            if index is None:
+                pending.extend(blocks)
+                continue
+            title, body = updated[index]
+            for block in blocks:
+                if block in body:
+                    continue
+                body = f"{body.rstrip()}\n\n{block}".strip()
+            updated[index] = (title, body)
 
     if pending:
         updated.append((t("viz.heading"), "\n\n".join(pending)))

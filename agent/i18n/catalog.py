@@ -41,12 +41,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "_Gráfico no disponible (recursos no configurados)._",
         "_Grafico non disponibile (asset non configurati)._",
     ),
-    "diagram.kube": msg(
-        "_Diagrama gerado a partir dos manifests YAML do namespace (KubeDiagrams)._",
-        "_Diagram generated from the namespace YAML manifests (KubeDiagrams)._",
-        "_Diagrama generado a partir de los manifiestos YAML del espacio de nombres (KubeDiagrams)._",
-        "_Diagramma generato dai manifest YAML dello spazio dei nomi (KubeDiagrams)._",
-    ),
     "diagram.unavailable": msg(
         "_Não foi possível gerar o diagrama a partir dos manifests YAML disponíveis._",
         "_The diagram could not be generated from the available YAML manifests._",
@@ -267,6 +261,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "No visualization was generated (no namespace found).",
         "No se generó ninguna visualización (no se encontró ningún espacio de nombres).",
         "Nessuna visualizzazione generata (nessuno spazio dei nomi trovato).",
+    ),
+    "viz.source_unavailable": msg(
+        "Limitação: a fonte desta visualização não está disponível.",
+        "Limitation: the source for this visualization is unavailable.",
+        "Limitación: la fuente de esta visualización no está disponible.",
+        "Limitazione: la fonte di questa visualizzazione non è disponibile.",
     ),
     "viz.intro": msg(
         "Gráficos e diagramas embutidos como PNG base64 no corpo do relatório.",

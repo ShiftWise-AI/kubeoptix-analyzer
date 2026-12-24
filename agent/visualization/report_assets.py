@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from agent.analysis.discovery import NamespaceArtifacts
 from agent.analysis.topology import TopologyResult
 from agent.i18n import t
-from agent.visualization.kubediagrams import is_kubediagrams_available, render_manifests
 from agent.visualization.markdown import embedded_markdown_image
 from agent.visualization.models import (
     CompositionDataset,
@@ -22,24 +21,11 @@ from agent.visualization.models import (
 from agent.visualization.png.assets import safe_asset_filename
 from agent.visualization.png.composition import render_composition_png
 from agent.visualization.png.flowchart import render_flowchart_png
-
-
-def collect_topology_manifests(ns: NamespaceArtifacts) -> tuple[Path, ...]:
-    paths: list[Path] = []
-    paths.extend(ns.deployments)
-    paths.extend(ns.pods)
-    paths.extend(ns.services)
-    paths.extend(ns.routes)
-    paths.extend(ns.hpas)
-    paths.extend(ns.configmaps)
-    seen: set[Path] = set()
-    unique: list[Path] = []
-    for path in paths:
-        resolved = path.resolve()
-        if resolved not in seen:
-            seen.add(resolved)
-            unique.append(path)
-    return tuple(unique)
+from agent.visualization.markdown import markdown_image
+from agent.visualization.spec_renderer import (
+    VisualizationRenderError,
+    render_specification_png,
+)
 
 
 def _topology_flowchart(ns: NamespaceArtifacts, topo: TopologyResult, title: str) -> FlowchartDataset:
@@ -116,7 +102,6 @@ class ReportAssets:
 
     assets_dir: Path
     prefix: str = "report_assets"
-    _last_diagram_engine: str | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
         self.assets_dir.mkdir(parents=True, exist_ok=True)
@@ -126,6 +111,25 @@ class ReportAssets:
 
     def image_relpath(self, viz_id: str) -> str:
         return f"{self.prefix}/{safe_asset_filename(viz_id)}"
+
+    def render_visualization_spec(
+        self,
+        visualization: Mapping[str, object],
+    ) -> tuple[str, str]:
+        viz_id = str(visualization["id"])
+        title = str(visualization["title"])
+        status = str(visualization["status"])
+        if status == "unavailable":
+            return "", t("viz.source_unavailable")
+        output = self.output_path(viz_id)
+        try:
+            render_specification_png(visualization, output)
+        except VisualizationRenderError as exc:
+            raise VisualizationRenderError(f"{viz_id}: {exc}") from exc
+        return self.image_relpath(viz_id), markdown_image(
+            title,
+            self.image_relpath(viz_id),
+        )
 
     def render_composition(
         self,
@@ -160,21 +164,8 @@ class ReportAssets:
         ns: NamespaceArtifacts,
         topo: TopologyResult,
     ) -> tuple[str, str | None]:
-        """Retorna bloco Markdown da imagem e engine usado (kubediagrams|matplotlib)."""
         output = self.output_path(viz_id)
-        manifests = collect_topology_manifests(ns)
-
-        if manifests and is_kubediagrams_available() and render_manifests(manifests, output):
-            self._last_diagram_engine = "kubediagrams"
-            lines = [
-                t("diagram.kube"),
-                "",
-                embedded_markdown_image(title, output),
-            ]
-            return "\n".join(lines), "kubediagrams"
-
         render_flowchart_png(_topology_flowchart(ns, topo, title), output)
-        self._last_diagram_engine = "matplotlib"
         lines = [
             t("diagram.fallback"),
             "",

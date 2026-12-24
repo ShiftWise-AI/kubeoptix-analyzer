@@ -68,7 +68,7 @@ Migração sugerida: primeiro introduzir geração atômica do par e da pasta de
 - **Listagem compatível:** decidir se a lista existente continuará retornando cada arquivo ou se acrescentará um campo de relatórios agrupados; não remover `files`, `count` nem `name` sem versionamento.
 - **Semântica do ZIP:** o Analyzer não tem endpoint de download hoje. Aprovar endpoint aditivo e limite/estratégia de arquivo antes da implementação; evitar copiar a omissão de assets do ZIP do Core AI.
 - **Falha parcial/atomicidade:** definir staging e publicação dos arquivos para que polling de status não sinalize sucesso entre a escrita do relatório principal e a do apêndice/assets.
-- **Renderizadores:** o Analyzer atual usa KubeDiagrams/Graphviz com fallback Matplotlib; esta issue não deve regenerar gráficos. Qualquer alteração futura no renderizador precisa seguir o requisito de `drawsvg` + `resvg-py`, fundo `#FFFFFF` e validação de coordenadas/altura dinâmica.
+- **Renderizadores:** o Analyzer usa Matplotlib para topologias pré-geradas e `drawsvg` + `resvg-py` para especificações de visualização. Novos renderizadores devem usar `drawsvg` + `resvg-py`, fundo `#FFFFFF` e validação de coordenadas/altura dinâmica.
 - **Internacionalização:** preservar paridade de strings `pt`, `en`, `es` e `it`; não introduzir texto localizado hardcoded nos geradores.
 
 ## Plano de implementação e testes

@@ -4,6 +4,9 @@
 
 ### Added
 
+- Added initial PNG rendering of validated LLM visualization specifications
+  using drawsvg and resvg-py, with a white background and layout bounds checks
+  (#70).
 - Added provider-neutral structured visualization specifications for
   architecture, workloads, communication, placement, resources, and composition
   diagrams, with evidence validation and explicit limitations (#69).
@@ -14,6 +17,8 @@
 
 ### Changed
 
+- Removed KubeDiagrams and its container dependencies; namespace topology
+  rendering now uses the existing Matplotlib implementation (#70).
 - Aligned LLM assessments with the Core AI section order and added a linked
   technical appendix with domain sources, available details, and explicit
   evidence limitations (#68).
@@ -34,6 +39,8 @@
 
 ### Fixed
 
+- Corrected the drawsvg dependency version range so container builds can
+  resolve the package.
 - Preserved Gemini thought signatures beside `functionCall` parts across tool
   iterations, with unique call IDs per provider instance (#62).
 - Corrected OpenShift analysis startup to use the configured LLM provider
@@ -43,6 +50,11 @@
 
 ### Validation status
 
+- The issue #70 implementation does not yet satisfy all acceptance criteria:
+  layout overlap and chart-only inputs, relative image links, failure
+  propagation, and comprehensive four-language rendering tests remain open.
+- Local regression validation passed: 101 Python tests; the container image
+  built successfully and `pip check` reported no broken requirements.
 - Gemini end-to-end validation on OpenShift was confirmed successful.
 - Local regression validation passed: 51 Python tests and 6 installation-script
   scenarios, including provider isolation and build/rollout failure handling.
