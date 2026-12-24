@@ -10,12 +10,13 @@ from agent.i18n import t
 
 REQUIRED_SECTION_KEYS = (
     "executive",
-    "inventory",
+    "action_plan",
     "architecture",
+    "inventory",
     "resources",
+    "configmaps",
     "observability",
-    "findings",
-    "recommendations",
+    "references",
 )
 def _normalize_heading(value: str) -> str:
     value = re.sub(r"^\s*#{1,6}\s*", "", value.strip())
@@ -36,7 +37,15 @@ def _section_matches(title: str, body: str, key: str) -> bool:
     )
     for candidate in candidates:
         normalized = _normalize_heading(candidate)
-        if normalized == expected or normalized.startswith(f"{expected} "):
+        if normalized and (
+            normalized == expected
+            or normalized.startswith(f"{expected} ")
+            or (
+                key in {"architecture", "inventory"}
+                and len(normalized.split()) >= 1
+                and expected.startswith(f"{normalized} ")
+            )
+        ):
             return True
     return False
 
@@ -46,10 +55,27 @@ def missing_required_sections(
     required_keys: Sequence[str] = REQUIRED_SECTION_KEYS,
 ) -> list[str]:
     """Return required section keys not represented by a title or Markdown heading."""
+    def has_content(title: str, body: str, key: str) -> bool:
+        if not _section_matches(title, body, key):
+            return False
+        if not _section_matches(title, "", key):
+            if any(_section_matches(title, "", other) for other in required_keys):
+                return False
+            if sum(
+                _section_matches("", body, other) for other in required_keys
+            ) != 1:
+                return False
+            extracted = markdown_report_section_body(body, key)
+            body = extracted if extracted is not None else ""
+        return any(
+            line.strip() and not re.match(r"^\s*#{1,6}\s+", line)
+            for line in body.splitlines()
+        )
+
     return [
         key
         for key in required_keys
-        if not any(_section_matches(title, body, key) for title, body in sections)
+        if not any(has_content(title, body, key) for title, body in sections)
     ]
 
 
@@ -58,14 +84,16 @@ def find_report_section(
     key: str,
 ) -> int | None:
     """Find a required section by its localized title or a heading in its body."""
-    return next(
-        (
-            index
-            for index, (title, body) in enumerate(sections)
-            if _section_matches(title, body, key)
-        ),
-        None,
-    )
+    for index, (title, _) in enumerate(sections):
+        if _section_matches(title, "", key):
+            return index
+    for index, (title, body) in enumerate(sections):
+        if any(_section_matches(title, "", other) for other in REQUIRED_SECTION_KEYS):
+            continue
+        matching = [other for other in REQUIRED_SECTION_KEYS if _section_matches("", body, other)]
+        if matching == [key]:
+            return index
+    return None
 
 
 def markdown_report_section_body(content: str, key: str) -> str | None:

@@ -25,7 +25,6 @@ from agent.local_analyze import resolve_report_path
 from agent.report_sections import missing_required_sections
 from agent.visualization.pregenerate import (
     append_missing_visualizations,
-    finalize_report_markdown,
     format_visualization_metadata,
     generate_all_visualizations,
 )
@@ -42,13 +41,6 @@ def _initial_inventory(artifacts_dir: Path, max_file_chars: int) -> str:
         for ns in discover_namespaces(artifacts_dir)
     )
     return f"{artifacts}\n\n{manifest_inventory}"
-
-
-def _message_content(message: Any) -> str:
-    content = getattr(message, "content", None)
-    if content:
-        return str(content)
-    return ""
 
 
 def _write_progress_event(
@@ -172,11 +164,6 @@ def run_assessment(
                 )
                 continue
 
-            final_text = _message_content(message).strip()
-            if final_text and not report.sections:
-                report.add_section("Resumo do agente", final_text)
-            elif final_text:
-                report.add_section("Notas finais", final_text)
             break
 
         for tool_call in message.tool_calls:
@@ -248,14 +235,7 @@ def run_assessment(
         )
 
     logger.debug("Finalizing Markdown report=%s sections=%s", dest, len(report.sections))
-    content = finalize_report_markdown(
-        report.render(),
-        artifacts_dir=artifacts_dir,
-        report_dir=dest.parent,
-        visualizations=visualizations,
-    )
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(content, encoding="utf-8")
+    report.write_bundle(dest, visualizations=visualizations)
 
     from agent.visualization.report_postprocess import cleanup_stray_report_scripts
 
