@@ -413,6 +413,18 @@ MESSAGES: dict[str, dict[str, str]] = {
         "Visualizaciones regeneradas para {count} espacio(s) de nombres.",
         "Visualizzazioni rigenerate per {count} spazio/i dei nomi.",
     ),
+    "tool.visualization_spec_invalid": msg(
+        "Especificação de visualização inválida: {error}",
+        "Invalid visualization specification: {error}",
+        "Especificación de visualización no válida: {error}",
+        "Specificazione di visualizzazione non valida: {error}",
+    ),
+    "tool.visualization_spec_accepted": msg(
+        "Especificação de visualização validada.",
+        "Visualization specification validated.",
+        "Especificación de visualización validada.",
+        "Specificazione di visualizzazione validata.",
+    ),
     "prompt.viz_preface": msg(
         "Visualizações pré-geradas (incorpore nas seções do relatório):",
         "Pre-generated visualizations (embed them in the report sections):",

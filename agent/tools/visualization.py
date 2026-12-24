@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import json
 from pathlib import Path
 
 from agent.analysis.discovery import NamespaceArtifacts, discover_namespaces, list_apps
@@ -15,6 +16,11 @@ from agent.visualization.pregenerate import (
     generate_all_visualizations,
 )
 from agent.visualization.report_assets import ReportAssets
+from agent.visualization.specification import (
+    VisualizationSpecError,
+    validate_visualization_spec,
+    visualization_spec_schema,
+)
 
 
 def build_visualization_tools(
@@ -106,6 +112,21 @@ def build_visualization_tools(
             + format_visualization_metadata(catalog, assets)
         )
 
+    def submit_visualization_spec(
+        spec: dict | None = None,
+        **kwargs,
+    ) -> str:
+        payload = spec if isinstance(spec, dict) else kwargs
+        try:
+            normalized = validate_visualization_spec(payload)
+        except VisualizationSpecError as exc:
+            return t("tool.visualization_spec_invalid", error=str(exc))
+        return (
+            t("tool.visualization_spec_accepted")
+            + "\n"
+            + json.dumps(normalized, ensure_ascii=False)
+        )
+
     return [
         FunctionTool(
             name="list_visualizations",
@@ -184,6 +205,15 @@ def build_visualization_tools(
                 required=["source_namespace", "proposed_namespace", "applications"],
             ),
             handler=render_proposed_topology_diagram,
+        ),
+        FunctionTool(
+            name="submit_visualization_spec",
+            description=(
+                "Valida uma especificação estruturada de diagramas/gráficos "
+                "sem executar código ou renderizar imagens."
+            ),
+            parameters=visualization_spec_schema(),
+            handler=submit_visualization_spec,
         ),
         FunctionTool(
             name="regenerate_visualizations",
