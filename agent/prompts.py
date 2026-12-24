@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from typing import Any
+
 from agent.i18n import t
 
 
@@ -15,7 +18,8 @@ def build_system_prompt() -> str:
     return (
         f"{t('prompt.system')}\n\n"
         f"{t('prompt.report_contract')}\n\n"
-        f"{sections}"
+        f"{sections}\n\n"
+        f"{t('prompt.structured_contract')}"
     )
 
 
@@ -36,3 +40,22 @@ def build_user_prompt(
         f"{viz_block}\n"
         f"{t('prompt.user_closing')}"
     )
+
+
+def build_enrichment_messages(
+    fact_payload: dict[str, Any],
+    schema: dict[str, Any],
+) -> list[dict[str, Any]]:
+    system = (
+        build_system_prompt()
+        + "\n\nJSON Schema:\n"
+        + json.dumps(schema, ensure_ascii=False)
+    )
+    user = (
+        "AssessmentFactModel JSON (Secret values and credentials excluded):\n"
+        + json.dumps(fact_payload, ensure_ascii=False)
+    )
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]

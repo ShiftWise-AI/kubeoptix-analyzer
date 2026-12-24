@@ -25,6 +25,7 @@ from agent.llm_common import (
     _tool_call as _tool_call,
     httpx_timeout as httpx_timeout,
     logger as logger,
+    sanitize_schema as sanitize_schema,
 )
 from agent.llm_gemini import GeminiProvider as GeminiProvider, _gemini_schema as _gemini_schema
 from agent.llm_openai import OpenAIProvider as OpenAIProvider
@@ -68,6 +69,25 @@ class LLMClient:
         tools: list[dict[str, Any]] | None = None,
     ) -> Any:
         return self._provider.chat(messages, tools)
+
+    def chat_json(
+        self,
+        messages: list[dict[str, Any]],
+        schema: dict[str, Any],
+    ) -> dict[str, Any]:
+        import json
+        setattr(self._provider, "_structured_schema", schema)
+        response = self._provider.chat(messages, tools=None)
+        content = response.choices[0].message.content
+        if not isinstance(content, str):
+            raise LLMError("Provider returned no structured JSON content.")
+        try:
+            payload = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise LLMError("Provider returned malformed structured JSON.") from exc
+        if not isinstance(payload, dict):
+            raise LLMError("Provider structured JSON must be an object.")
+        return payload
 
     def validate_model(self) -> bool:
         return self._provider.validate_model()

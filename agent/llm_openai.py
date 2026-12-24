@@ -16,6 +16,7 @@ from agent.llm_common import (
     LLMResponseLimitError,
     _text_response,
     _tool_call,
+    sanitize_schema,
 )
 
 
@@ -29,8 +30,32 @@ class OpenAIProvider(HTTPProvider):
     ) -> Any:
         url = f"{self.settings.llm_base_url.rstrip('/')}/chat/completions"
         payload: dict[str, Any] = {"model": self.model, "messages": messages}
+        structured_schema = getattr(self, "_structured_schema", None)
+        if structured_schema:
+            payload["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "assessment_enrichment",
+                    "strict": True,
+                    "schema": sanitize_schema(structured_schema),
+                },
+            }
         if tools:
-            payload["tools"] = tools
+            payload["tools"] = [
+                {
+                    **tool,
+                    "function": {
+                        **tool.get("function", {}),
+                        "parameters": sanitize_schema(
+                            tool.get("function", {}).get(
+                                "parameters",
+                                {"type": "object", "properties": {}},
+                            )
+                        ),
+                    },
+                }
+                for tool in tools
+            ]
             payload["tool_choice"] = "auto"
         result = self._post(
             url,

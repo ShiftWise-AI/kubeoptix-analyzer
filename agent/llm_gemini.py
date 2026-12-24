@@ -123,6 +123,12 @@ class GeminiProvider(HTTPProvider):
                     ),
                 })
             payload["tools"] = [{"functionDeclarations": declarations}]
+        structured_schema = getattr(self, "_structured_schema", None)
+        if structured_schema:
+            payload["generationConfig"] = {
+                "responseMimeType": "application/json",
+                "responseSchema": _gemini_schema(structured_schema),
+            }
 
         url = f"{self.base_url}/models/{self.model}:generateContent"
         result = self._post(

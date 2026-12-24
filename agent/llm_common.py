@@ -17,6 +17,18 @@ from agent.config import Settings
 logger = logging.getLogger("agent.llm")
 
 
+def sanitize_schema(schema: Any) -> Any:
+    if isinstance(schema, list):
+        return [sanitize_schema(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    return {
+        key: sanitize_schema(value)
+        for key, value in schema.items()
+        if key not in {"$schema", "additionalProperties", "default", "title"}
+    }
+
+
 class LLMError(RuntimeError):
     pass
 

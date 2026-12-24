@@ -122,6 +122,7 @@ def _technical_details(ns: NamespaceArtifacts, key: str) -> list[str]:
 class ReportBuilder:
     artifacts_dir: Path
     sections: list[tuple[str, str]] = field(default_factory=list)
+    llm_status: str = ""
 
     def add_section(self, title: str, body: str) -> None:
         title, body = title.strip(), body.strip()
@@ -174,6 +175,8 @@ class ReportBuilder:
             f"| {names} | {now} | analyzer | local/LLM | — | — | — |",
             "",
             f"> **{t('report.scope_block')}:** {t('report.scope')}",
+            "",
+            (f"> {self.llm_status}" if self.llm_status else ""),
             "",
             f"### {t('report.how_to_read')}",
             "",
@@ -310,6 +313,7 @@ class ReportBuilder:
             "| Temperatura | conforme execução |",
             "| Schema validation | conforme execução |",
             "| Secrets | não enviados |",
+            f"| Status | {self.llm_status or 'LLM status unavailable'} |",
             "",
         ])
         for key in _DETAIL_KEYS:
