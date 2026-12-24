@@ -4,6 +4,10 @@
 
 ### Added
 
+- Added transactional namespace LLM report bundles with
+  `llm-<namespace>.md`, `llm-<namespace>_appendix.md`, and
+  `llm-<namespace>_assets/`, plus the aggregated `llm-reports.zip` download
+  endpoint (#71).
 - Added initial PNG rendering of validated LLM visualization specifications
   using drawsvg and resvg-py, with a white background and layout bounds checks
   (#70).
