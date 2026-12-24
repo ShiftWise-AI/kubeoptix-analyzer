@@ -49,7 +49,7 @@ class TopologyRenderingTests(unittest.TestCase):
                     TopologyResult(apps=["api"]),
                 )
 
-            self.assertEqual(engine, "matplotlib")
+            self.assertEqual(engine, "drawsvg")
             self.assertFalse(marker.exists())
             self.assertIn("data:image/png;base64,", markdown)
             self.assertTrue(assets.output_path("orders_topology").is_file())

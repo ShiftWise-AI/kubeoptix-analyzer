@@ -1,1 +1,1 @@
-"""Renderização PNG com matplotlib."""
+"""Renderização PNG com drawsvg + resvg-py."""
