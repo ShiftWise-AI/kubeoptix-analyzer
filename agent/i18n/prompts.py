@@ -366,6 +366,72 @@ PROMPT_MESSAGES: dict[str, dict[str, str]] = {
         "es": "Referencias utilizadas",
         "it": "Riferimenti utilizzati",
     },
+    "prompt.section.scope": {
+        "pt-br": "Escopo, coleta e qualidade dos dados",
+        "en-us": "Scope, collection, and data quality",
+        "es": "Alcance, recolección y calidad de datos",
+        "it": "Ambito, raccolta e qualità dei dati",
+    },
+    "prompt.section.namespace_overview": {
+        "pt-br": "Visão geral do namespace",
+        "en-us": "Namespace overview",
+        "es": "Resumen del espacio de nombres",
+        "it": "Panoramica dello spazio dei nomi",
+    },
+    "prompt.section.availability": {
+        "pt-br": "Disponibilidade, escalabilidade e rollout",
+        "en-us": "Availability, scalability, and rollout",
+        "es": "Disponibilidad, escalabilidad y rollout",
+        "it": "Disponibilità, scalabilità e rollout",
+    },
+    "prompt.section.scheduling": {
+        "pt-br": "Scheduling e placement",
+        "en-us": "Scheduling and placement",
+        "es": "Scheduling y placement",
+        "it": "Scheduling e placement",
+    },
+    "prompt.section.storage": {
+        "pt-br": "Storage",
+        "en-us": "Storage",
+        "es": "Almacenamiento",
+        "it": "Archiviazione",
+    },
+    "prompt.section.exposure": {
+        "pt-br": "Exposição e comunicação",
+        "en-us": "Exposure and communication",
+        "es": "Exposición y comunicación",
+        "it": "Esposizione e comunicazione",
+    },
+    "prompt.section.security": {
+        "pt-br": "Segurança e isolamento",
+        "en-us": "Security and isolation",
+        "es": "Seguridad y aislamiento",
+        "it": "Sicurezza e isolamento",
+    },
+    "prompt.section.operators": {
+        "pt-br": "Operadores e ciclo de vida",
+        "en-us": "Operators and lifecycle",
+        "es": "Operadores y ciclo de vida",
+        "it": "Operatori e ciclo di vita",
+    },
+    "prompt.section.findings": {
+        "pt-br": "Findings priorizados",
+        "en-us": "Prioritized findings",
+        "es": "Hallazgos priorizados",
+        "it": "Risultati prioritizzati",
+    },
+    "prompt.section.limitations": {
+        "pt-br": "Limitações e itens não avaliados",
+        "en-us": "Limitations and unevaluated items",
+        "es": "Limitaciones y elementos no evaluados",
+        "it": "Limitazioni ed elementi non valutati",
+    },
+    "prompt.section.conclusion": {
+        "pt-br": "Conclusão",
+        "en-us": "Conclusion",
+        "es": "Conclusión",
+        "it": "Conclusione",
+    },
     "prompt.continue_missing_sections": {
         "pt-br": (
             "A análise ainda não terminou. Registre as seções obrigatórias "

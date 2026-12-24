@@ -18,6 +18,26 @@ REQUIRED_SECTION_KEYS = (
     "observability",
     "references",
 )
+
+CONTRACT_SECTION_KEYS = (
+    "executive",
+    "scope",
+    "namespace_overview",
+    "inventory",
+    "resources",
+    "availability",
+    "scheduling",
+    "storage",
+    "exposure",
+    "security",
+    "observability",
+    "operators",
+    "architecture",
+    "findings",
+    "action_plan",
+    "limitations",
+    "conclusion",
+)
 def _normalize_heading(value: str) -> str:
     value = re.sub(r"^\s*#{1,6}\s*", "", value.strip())
     value = re.sub(r"^\s*\d+[.)]\s*", "", value)
