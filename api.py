@@ -8,6 +8,9 @@ import signal
 import subprocess
 import threading
 import time
+import uuid
+import zipfile
+from io import BytesIO
 from contextvars import copy_context
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -92,11 +95,20 @@ def _resolve_namespaces(namespaces_value: object) -> list[str]:
     if not names:
         raise ValueError(INVALID_NAMESPACES_MSG)
 
+    invalid = [name for name in names if not is_namespace_directory_name(name)]
+    if invalid:
+        raise ValueError(
+            f"Invalid namespace name: {', '.join(invalid)}"
+        )
+
     # Preserve order and remove duplicates.
     return list(dict.fromkeys(names))
 
 
 def _select_namespace_dirs(namespace_dirs: list[Path], namespace_names: list[str]) -> list[Path]:
+    invalid = [name for name in namespace_names if not is_namespace_directory_name(name)]
+    if invalid:
+        raise ValueError(f"Invalid namespace name: {', '.join(invalid)}")
     by_name = {ns_dir.name: ns_dir for ns_dir in namespace_dirs}
     missing = [name for name in namespace_names if name not in by_name]
     if missing:
@@ -464,14 +476,38 @@ def missing_markdown_reports(
     *,
     run_started_at: float | None = None,
 ) -> list[str]:
-    """Namespaces without a non-empty report created during this execution."""
+    """Namespaces without a complete LLM bundle created during this execution."""
     missing: list[str] = []
     for name in namespace_names:
-        report_path = reports_dir / f"{name}.md"
-        if not report_path.is_file() or report_path.stat().st_size == 0:
+        report_path = reports_dir / f"llm-{name}.md"
+        appendix_path = reports_dir / f"llm-{name}_appendix.md"
+        assets_dir = reports_dir / f"llm-{name}_assets"
+        llm_incomplete = (
+            not report_path.is_file()
+            or report_path.stat().st_size == 0
+            or not appendix_path.is_file()
+            or appendix_path.stat().st_size == 0
+            or not assets_dir.is_dir()
+            or assets_dir.is_symlink()
+        )
+        if llm_incomplete:
+            legacy_path = reports_dir / f"{name}.md"
+            legacy_complete = (
+                legacy_path.is_file()
+                and legacy_path.stat().st_size > 0
+                and (
+                    run_started_at is None
+                    or legacy_path.stat().st_mtime > run_started_at
+                )
+            )
+            if legacy_complete:
+                continue
             missing.append(name)
             continue
-        if run_started_at is not None and report_path.stat().st_mtime <= run_started_at:
+        if run_started_at is not None and (
+            report_path.stat().st_mtime <= run_started_at
+            or appendix_path.stat().st_mtime <= run_started_at
+        ):
             missing.append(name)
     return missing
 
@@ -555,6 +591,120 @@ def _list_report_files_with_dates(reports_dir: Path) -> list[dict[str, str]]:
     return files
 
 
+def _publish_llm_bundle(reports_dir: Path, namespace: str, staging_dir: Path) -> None:
+    """Atomically replace one namespace bundle while preserving previous files on failure."""
+    if not is_namespace_directory_name(namespace):
+        raise ValueError(f"Invalid namespace name: {namespace}")
+
+    report_name = f"llm-{namespace}.md"
+    appendix_name = f"llm-{namespace}_appendix.md"
+    assets_name = f"llm-{namespace}_assets"
+    staged_report = staging_dir / report_name
+    staged_appendix = staging_dir / appendix_name
+    staged_assets = staging_dir / assets_name
+
+    if (
+        not staged_report.is_file()
+        or staged_report.stat().st_size == 0
+        or not staged_appendix.is_file()
+        or staged_appendix.stat().st_size == 0
+        or not staged_assets.is_dir()
+        or staged_assets.is_symlink()
+    ):
+        raise RuntimeError(f"Incomplete LLM report bundle for namespace: {namespace}")
+
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    backup_dir = reports_dir / f".{namespace}.bundle-backup-{uuid.uuid4().hex}"
+    backup_dir.mkdir()
+
+    destinations = (
+        (staged_report, reports_dir / report_name),
+        (staged_appendix, reports_dir / appendix_name),
+        (staged_assets, reports_dir / assets_name),
+    )
+    moved_old: list[tuple[Path, Path]] = []
+    published: list[tuple[Path, Path]] = []
+
+    try:
+        for _, destination in destinations:
+            if destination.exists() or destination.is_symlink():
+                backup = backup_dir / destination.name
+                if destination.is_dir() and not destination.is_symlink():
+                    shutil.move(str(destination), str(backup))
+                else:
+                    destination.replace(backup)
+                moved_old.append((backup, destination))
+
+        for staged, destination in destinations:
+            shutil.move(str(staged), str(destination))
+            published.append((staged, destination))
+    except Exception:
+        for _, destination in reversed(published):
+            if destination.is_dir() and not destination.is_symlink():
+                shutil.rmtree(destination)
+            elif destination.exists() or destination.is_symlink():
+                destination.unlink()
+        for backup, destination in reversed(moved_old):
+            if backup.is_dir() and not backup.is_symlink():
+                shutil.move(str(backup), str(destination))
+            else:
+                backup.replace(destination)
+        raise
+    finally:
+        shutil.rmtree(backup_dir, ignore_errors=True)
+
+
+def _llm_report_bundles(reports_dir: Path) -> list[dict[str, str]]:
+    reports_dir = reports_dir.resolve()
+    bundles: list[dict[str, str]] = []
+    if not reports_dir.is_dir():
+        return bundles
+
+    for report_path in sorted(reports_dir.glob("llm-*.md")):
+        if report_path.name.endswith("_appendix.md") or report_path.is_symlink():
+            continue
+        namespace = report_path.name[len("llm-"):-3]
+        if not is_namespace_directory_name(namespace):
+            continue
+        appendix = reports_dir / f"llm-{namespace}_appendix.md"
+        assets = reports_dir / f"llm-{namespace}_assets"
+        if appendix.is_file() and not appendix.is_symlink() and assets.is_dir() and not assets.is_symlink():
+            bundles.append({
+                "namespace": namespace,
+                "report": report_path.name,
+                "appendix": appendix.name,
+                "assets_dir": assets.name,
+            })
+    return bundles
+
+
+def _build_llm_reports_zip(reports_dir: Path) -> BytesIO:
+    reports_dir = reports_dir.resolve()
+    archive = BytesIO()
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
+        for bundle in _llm_report_bundles(reports_dir):
+            namespace = bundle["namespace"]
+            for name in (bundle["report"], bundle["appendix"]):
+                path = reports_dir / name
+                resolved = path.resolve()
+                if resolved.parent != reports_dir:
+                    continue
+                output.write(resolved, arcname=name)
+
+            assets_dir = reports_dir / bundle["assets_dir"]
+            for asset in sorted(assets_dir.iterdir()):
+                if (
+                    asset.is_file()
+                    and not asset.is_symlink()
+                    and asset.suffix.lower() == ".png"
+                ):
+                    resolved = asset.resolve()
+                    if resolved.parent == assets_dir.resolve():
+                        output.write(resolved, arcname=f"{assets_dir.name}/{asset.name}")
+    archive.seek(0)
+    return archive
+
+
 def _execute_assessment(
     namespace_dirs: list[Path],
     assessment_dir: Path,
@@ -582,9 +732,12 @@ def _execute_assessment(
 
         progress_window_s = float(os.getenv("KUBEOPTIX_PROGRESS_WINDOW_S", "18"))
         for namespace_index, namespace_dir in enumerate(namespace_dirs):
-            report_file = reports_dir / f"{namespace_dir.name}.md"
-            report_file.parent.mkdir(parents=True, exist_ok=True)
-            report_file.unlink(missing_ok=True)
+            staging_dir = reports_dir / f".{namespace_dir.name}.llm-staging-{uuid.uuid4().hex}"
+            staging_dir.mkdir(parents=True, exist_ok=True)
+            report_file = staging_dir / f"llm-{namespace_dir.name}.md"
+            appendix_file = staging_dir / f"llm-{namespace_dir.name}_appendix.md"
+            assets_dir = staging_dir / f"llm-{namespace_dir.name}_assets"
+            assets_dir.mkdir(parents=True, exist_ok=True)
             progress_file = reports_dir / f".{namespace_dir.name}.progress.json"
             progress_file.unlink(missing_ok=True)
             phase_start = _snapshot_progress()
@@ -617,21 +770,37 @@ def _execute_assessment(
                 logger.exception("Assessment timed out namespace=%s timeout_s=%s", namespace_dir.name, timeout_s)
                 has_error = True
                 run_results.append({"namespace": namespace_dir.name, "report": str(report_file), "command": command, "exit_code": None, "error": "execution timeout", "timeout_s": timeout_s, "stdout": exc.stdout or "", "stderr": exc.stderr or ""})
+                shutil.rmtree(staging_dir, ignore_errors=True)
                 continue
             except OSError as exc:
                 logger.exception("Failed to execute assessment namespace=%s", namespace_dir.name)
                 has_error = True
                 run_results.append({"namespace": namespace_dir.name, "report": str(report_file), "command": command, "exit_code": None, "error": f"failed to execute script: {exc}", "stdout": "", "stderr": ""})
+                shutil.rmtree(staging_dir, ignore_errors=True)
                 continue
 
             if completed.returncode != 0:
                 logger.error("Assessment exited unsuccessfully namespace=%s exit_code=%s", namespace_dir.name, completed.returncode)
                 has_error = True
             result = {"namespace": namespace_dir.name, "report": str(report_file), "command": command, "exit_code": completed.returncode, "stdout": completed.stdout, "stderr": completed.stderr}
+            if not report_file.is_file():
+                legacy_report = reports_dir / f"{namespace_dir.name}.md"
+                if legacy_report.is_file() and legacy_report.stat().st_mtime >= run_started_at:
+                    shutil.copy2(legacy_report, report_file)
+                    appendix_file.write_text(
+                        f"# Appendix\n\n[Return](./{report_file.name})\n",
+                        encoding="utf-8",
+                    )
             if report_file.is_file() and report_file.stat().st_size > 0:
                 logger.debug("Post-processing report=%s bytes=%s", report_file, report_file.stat().st_size)
                 postprocess = postprocess_report_file(report_file, namespace_dir)
                 print(f"[api] Post-processed {report_file.name}: {postprocess['embedded']} PNG(s) embedded, removed scripts={postprocess['removed_scripts']}")
+                try:
+                    _publish_llm_bundle(reports_dir, namespace_dir.name, staging_dir)
+                except Exception as exc:
+                    logger.exception("Failed to publish LLM bundle namespace=%s", namespace_dir.name)
+                    has_error = True
+                    result["error"] = f"failed to publish LLM bundle: {exc}"
                 tracked_files.update(path for path in _list_processable_files(namespace_dirs) if path not in tracked_files)
                 processed_files.update(path for path in tracked_files if namespace_dir in path.parents)
                 _update_file_progress(files_processed=len(processed_files), files_total=len(tracked_files), current_file=None)
@@ -648,6 +817,9 @@ def _execute_assessment(
         _update_status(progress=_snapshot_progress(), phase="error", running=False, current_file=None)
         logger.exception("Assessment failed")
     finally:
+        for staging_dir in reports_dir.glob(".*.llm-staging-*"):
+            if staging_dir.is_dir() and not staging_dir.is_symlink():
+                shutil.rmtree(staging_dir, ignore_errors=True)
         with _STATUS_LOCK:
             _STATUS.running = False
 
@@ -706,6 +878,31 @@ class ApiHandler(BaseHTTPRequestHandler):
         if parsed.path == "/health":
             self._write_json(200, {"status": "ok"})
             return
+        if parsed.path in {"/llm-reports.zip", "/reports/llm-reports.zip"}:
+            reports_dir = _resolve_reports_dir()
+            with _STATUS_LOCK:
+                running = _STATUS.running
+            if running:
+                self.send_response(409)
+                self.send_header("Content-Type", "application/json")
+                body = json.dumps({"error": "report generation in progress"}).encode("utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            bundles = _llm_report_bundles(reports_dir)
+            if not bundles:
+                self._write_json(404, {"error": "LLM report not found"})
+                return
+            archive = _build_llm_reports_zip(reports_dir)
+            payload = archive.getvalue()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", 'attachment; filename="llm-reports.zip"')
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if parsed.path == "/status":
             _finalize_active_status_if_reports_ready()
             self._write_text(200, f"{_snapshot_progress()}\n")
@@ -723,6 +920,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "reports_dir": str(reports_dir),
                     "count": len(files),
                     "files": files,
+                    "bundles": _llm_report_bundles(reports_dir),
                 },
             )
             return

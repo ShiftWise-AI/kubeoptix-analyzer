@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -15,11 +16,13 @@ from agent.analysis.yaml_util import (
 NON_NAMESPACE_DIRECTORY_NAMES = frozenset(
     {"worknodes", "_cluster", "_collection-metadata"}
 )
+_NAMESPACE_NAME_PATTERN = re.compile(r"^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$")
 
 
 def is_namespace_directory_name(name: str) -> bool:
     return (
         bool(name)
+        and _NAMESPACE_NAME_PATTERN.fullmatch(name) is not None
         and not name.startswith(".")
         and not name.startswith("_")
         and name not in NON_NAMESPACE_DIRECTORY_NAMES
@@ -215,8 +218,6 @@ def _discover_namespace_root(root: Path, name: str) -> NamespaceArtifacts:
 
 def discover_namespaces(artifacts_dir: Path) -> list[NamespaceArtifacts]:
     artifacts_dir = artifacts_dir.resolve()
-    if not is_namespace_directory_name(artifacts_dir.name):
-        return []
     # Case 1: the directory itself is a namespace (has resources/ or pods-logs/).
     if (
         (artifacts_dir / "resources").is_dir()

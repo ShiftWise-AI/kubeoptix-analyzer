@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from agent.visualization.pregenerate import (
@@ -36,6 +37,34 @@ def postprocess_report_file(
 
     if not report_file.is_file():
         return {"embedded": 0, "removed_scripts": []}
+
+    if report_file.stem.startswith("llm-"):
+        generate_all_visualizations(artifacts_dir)
+        namespace = report_file.stem[len("llm-"):]
+        assets_dir = report_dir / f"llm-{namespace}_assets"
+        assets_dir.mkdir(parents=True, exist_ok=True)
+        source_assets = artifacts_dir / "report_assets"
+        if source_assets.is_dir():
+            for source in sorted(source_assets.iterdir()):
+                if (
+                    source.is_file()
+                    and not source.is_symlink()
+                    and source.suffix.lower() == ".png"
+                    and source.name.startswith(f"{namespace}_")
+                ):
+                    (assets_dir / source.name).write_bytes(source.read_bytes())
+        content = report_file.read_text(encoding="utf-8")
+        content = re.sub(
+            r"\(\./report_assets/([^)]+)\)",
+            lambda match: f"(./llm-{namespace}_assets/{match.group(1)})",
+            content,
+        )
+        report_file.write_text(content, encoding="utf-8")
+        removed = cleanup_stray_report_scripts(report_dir)
+        return {
+            "embedded": len(list(assets_dir.glob("*.png"))),
+            "removed_scripts": removed,
+        }
 
     _, visualizations = generate_all_visualizations(artifacts_dir)
     content = report_file.read_text(encoding="utf-8")
