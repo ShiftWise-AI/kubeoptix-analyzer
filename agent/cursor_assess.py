@@ -71,6 +71,12 @@ def run_cursor_assessment(
             "CURSOR_API_KEY is not set. Configure SYSTEM_SETTINGS_URL or .env "
             "(https://cursor.com/dashboard/api)."
         )
+    consent = os.getenv("LLM_DATA_CONSENT", "").strip().lower()
+    if consent in {"0", "false", "no", "off", "denied"}:
+        raise SystemExit(
+            "Cursor analysis is disabled by the data-sharing consent setting "
+            "(LLM_DATA_CONSENT=false)."
+        )
 
     out = resolve_report_path(artifacts_dir, report_path)
     out.parent.mkdir(parents=True, exist_ok=True)

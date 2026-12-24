@@ -196,11 +196,20 @@ class OpenAIProvider(HTTPProvider):
                 function = raw_call.get("function")
                 if not isinstance(function, dict) or not function.get("name"):
                     raise LLMError("OpenAI-compatible tool call omitted its function name.")
+                raw_arguments = function.get("arguments") or "{}"
+                if not isinstance(raw_arguments, str):
+                    raise LLMError("OpenAI-compatible tool call arguments must be a JSON string.")
+                try:
+                    parsed_arguments = json.loads(raw_arguments)
+                except json.JSONDecodeError as exc:
+                    raise LLMError("OpenAI-compatible tool call arguments are malformed.") from exc
+                if not isinstance(parsed_arguments, dict):
+                    raise LLMError("OpenAI-compatible tool call arguments must be a JSON object.")
                 calls.append(
                     _tool_call(
                         str(raw_call.get("id") or ""),
                         str(function["name"]),
-                        function.get("arguments") or "{}",
+                        parsed_arguments,
                     )
                 )
         content = message.get("content")
@@ -220,6 +229,10 @@ class OpenAIProvider(HTTPProvider):
                 raise LLMAuthError("Provider authentication failed (HTTP 401).")
             if response.status_code == 403:
                 raise LLMPermissionError("Provider rejected model discovery (HTTP 403).")
+            if response.status_code == 404:
+                raise LLMModelMismatchError(
+                    f"Selected model '{self.model}' is not available for this account."
+                )
             if response.status_code >= 400:
                 return True
             payload = response.json()
@@ -358,8 +371,10 @@ class GeminiProvider(HTTPProvider):
         try:
             with httpx.Client(timeout=min(self.timeout, 10), follow_redirects=True) as client:
                 response = client.get(url, headers={"x-goog-api-key": self.settings.llm_api_key})
-            if response.status_code in (401, 403):
-                return True
+            if response.status_code == 401:
+                raise LLMAuthError("Gemini authentication failed (HTTP 401).")
+            if response.status_code == 403:
+                raise LLMPermissionError("Gemini rejected model discovery (HTTP 403).")
             if response.status_code >= 400:
                 return True
             payload = response.json()
@@ -492,8 +507,10 @@ class AnthropicProvider(HTTPProvider):
                         "anthropic-version": "2023-06-01",
                     },
                 )
-            if response.status_code in (401, 403):
-                return True
+            if response.status_code == 401:
+                raise LLMAuthError("Anthropic authentication failed (HTTP 401).")
+            if response.status_code == 403:
+                raise LLMPermissionError("Anthropic rejected model discovery (HTTP 403).")
             if response.status_code >= 400:
                 return True
             payload = response.json()
@@ -524,6 +541,7 @@ class XAIProvider(OpenAIProvider):
                 llm_provider="xai",
                 max_iterations=settings.max_iterations,
                 max_file_chars=settings.max_file_chars,
+                llm_consent=settings.llm_consent,
             )
 
 

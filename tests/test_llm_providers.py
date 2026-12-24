@@ -1,16 +1,25 @@
 from __future__ import annotations
 
 import json
+import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+
+import httpx
 
 from agent.config import Settings
 from agent.llm import (
     AnthropicProvider,
     GeminiProvider,
+    LLMAuthError,
     LLMError,
+    LLMModelMismatchError,
+    LLMRateLimitError,
+    LLMPermissionError,
+    LLMTimeoutError,
     OpenAIProvider,
     XAIProvider,
+    _request_error,
     normalize_provider,
 )
 
@@ -140,6 +149,84 @@ class ProviderAdapterTests(unittest.TestCase):
         with patch.object(provider, "_post", return_value={"choices": []}):
             with self.assertRaisesRegex(LLMError, "no choices"):
                 provider.chat([{"role": "user", "content": "Analyze"}])
+
+    def test_malformed_openai_tool_arguments_are_actionable(self) -> None:
+        provider = OpenAIProvider(self.settings("openai"))
+        payload = {
+            "choices": [{
+                "finish_reason": "tool_calls",
+                "message": {
+                    "content": None,
+                    "tool_calls": [{
+                        "id": "call-1",
+                        "function": {
+                            "name": "write_report_section",
+                            "arguments": "{bad",
+                        },
+                    }],
+                },
+            }]
+        }
+        with patch.object(provider, "_post", return_value=payload):
+            with self.assertRaisesRegex(LLMError, "malformed"):
+                provider.chat([{"role": "user", "content": "Analyze"}], TOOLS)
+
+    def test_provider_http_errors_are_explicit(self) -> None:
+        cases = [
+            (401, LLMAuthError),
+            (403, LLMPermissionError),
+            (429, LLMRateLimitError),
+        ]
+        for status, error_type in cases:
+            with self.subTest(status=status):
+                error = _request_error(httpx.Response(status))
+                self.assertIsInstance(error, error_type)
+
+    def test_openai_model_mismatch_is_actionable(self) -> None:
+        provider = OpenAIProvider(self.settings("openai"))
+        response = httpx.Response(
+            200,
+            json={"data": [{"id": "another-model"}]},
+        )
+        client = httpx.Client(transport=httpx.MockTransport(
+            lambda request: response
+        ))
+        with patch("agent.llm.httpx.Client", return_value=client):
+            with self.assertRaisesRegex(LLMModelMismatchError, "test-model"):
+                provider.validate_model()
+
+    def test_provider_switch_ignores_stale_native_base_url(self) -> None:
+        from agent.config import get_settings
+
+        env = {
+            "LLM_PROVIDER": "gemini",
+            "GEMINI_API_KEY": "test-key",
+            "LLM_MODEL": "gemini-test",
+            "LLM_BASE_URL": "https://api.openai.com/v1",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            settings = get_settings()
+        self.assertEqual(
+            settings.llm_base_url,
+            "https://generativelanguage.googleapis.com/v1beta",
+        )
+
+    def test_http_timeout_is_actionable(self) -> None:
+        provider = OpenAIProvider(self.settings("openai"))
+        client = MagicMock()
+        client.__enter__.return_value = client
+        client.__exit__.return_value = False
+
+        def timeout(*args, **kwargs):
+            raise httpx.TimeoutException("timeout")
+
+        client.post = timeout
+        with (
+            patch.dict(os.environ, {"LLM_RETRIES": "0"}),
+            patch("agent.llm.httpx.Client", return_value=client),
+            self.assertRaisesRegex(LLMTimeoutError, "timed out"),
+        ):
+            provider.chat([{"role": "user", "content": "Analyze"}])
 
 
 if __name__ == "__main__":

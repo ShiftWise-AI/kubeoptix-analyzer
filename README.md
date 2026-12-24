@@ -128,8 +128,14 @@ The project analyzes files; it does not collect data from or modify a live clust
 
 In OpenShift, runtime credentials are loaded from the platform API:
 
-- `GET {SYSTEM_SETTINGS_URL}/system-settings`
-- fields used: `cursorApiKey`, `cursorModel`, `llmApiKey`, `llmModel`, `status`
+- `GET {SYSTEM_SETTINGS_URL}/system-settings` for language and status;
+- `GET {SYSTEM_SETTINGS_URL}/system-settings/runtime/llm` for the active provider,
+  model, optional base URL, and credential.
+
+The runtime endpoint is controlled by `X-KubeOptix-Internal-Token` when
+`KUBEOPTIX_INTERNAL_RUNTIME_TOKEN` is configured. General settings responses
+must not be used to obtain provider secrets. The legacy `/system-settings`
+fields remain a local-development compatibility fallback.
 
 For local development, copy `.env.example` to `.env` and configure one provider:
 
@@ -168,6 +174,17 @@ The API propagates the validated report-language context from `/run` to its
 assessment worker, including Markdown postprocessing. Missing or unsupported
 languages remain errors; no default language is substituted.
 
+When an external provider or Cursor SDK is selected, the analysis sends selected
+artifact content to that provider to generate the report. Set
+`LLM_DATA_CONSENT=false` to stop external and Cursor analysis. Provider keys,
+raw provider responses, and artifact bodies are not written to application logs.
+
+Cursor remains a distinct SDK workflow. It is not modeled as an
+OpenAI-compatible HTTP adapter: credentials and model selection come from
+`CURSOR_API_KEY` and `CURSOR_MODEL`, and model discovery is performed only by
+the Cursor SDK contract. OpenAI, Gemini, Anthropic, and xAI use the provider
+adapters implemented by the Analyzer.
+
 The following runtime variables are also supported:
 
 | Variable | Required | Default | Purpose |
@@ -183,6 +200,7 @@ The following runtime variables are also supported:
 | `ANTHROPIC_API_KEY` | For Anthropic | — | Anthropic provider credential |
 | `XAI_API_KEY` | For xAI/Grok | — | xAI provider credential |
 | `LLM_DATA_CONSENT` | No | `true` | Set to `false` to disable sending artifacts to an external LLM |
+`KUBEOPTIX_INTERNAL_RUNTIME_TOKEN` | For protected runtime settings | — | Internal token sent to `/system-settings/runtime/llm` |
 | `KUBEOPTIX_API_HOST` | No | `0.0.0.0` | HTTP bind address |
 | `KUBEOPTIX_API_PORT` | No | `8000` | HTTP port |
 | `KUBEOPTIX_RUN_SCRIPT` | No | `run-ocp.sh` | Script invoked by the API for each namespace |

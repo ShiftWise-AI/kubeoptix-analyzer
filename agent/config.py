@@ -26,6 +26,13 @@ class Settings:
 
 
 def validate_llm_env() -> None:
+    consent = os.getenv("LLM_DATA_CONSENT", "").strip().lower()
+    if consent in {"0", "false", "no", "off", "denied"}:
+        raise SystemExit(
+            "LLM analysis is disabled by the data-sharing consent setting "
+            "(LLM_DATA_CONSENT=false)."
+        )
+
     cursor_key = os.getenv("CURSOR_API_KEY", "").strip()
     llm_key = os.getenv("LLM_API_KEY", "").strip()
     provider_keys = (
@@ -51,13 +58,18 @@ def validate_llm_env() -> None:
 def get_settings() -> Settings:
     provider = os.getenv("LLM_PROVIDER", "openai").strip().lower()
     provider_alias = provider.replace("_", "-")
+    normalized_provider = {
+        "google": "gemini",
+        "google-ai": "gemini",
+        "claude": "anthropic",
+        "grok": "xai",
+        "openai-compatible": "openai",
+    }.get(provider_alias, provider_alias)
+    provider_alias = normalized_provider
     provider_key_names = {
         "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-        "google": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
         "anthropic": ("ANTHROPIC_API_KEY",),
-        "claude": ("ANTHROPIC_API_KEY",),
         "xai": ("XAI_API_KEY",),
-        "grok": ("XAI_API_KEY",),
     }
     api_key = os.getenv("LLM_API_KEY", "").strip()
     for key_name in provider_key_names.get(provider_alias, ()):
@@ -93,9 +105,14 @@ def get_settings() -> Settings:
         "grok": "grok-2-latest",
         "openai": "gpt-4o-mini",
     }
+    configured_url = os.getenv("LLM_BASE_URL", "").strip().rstrip("/")
+    if provider_alias in {"gemini", "anthropic", "xai"}:
+        base_url = default_url
+    else:
+        base_url = configured_url or default_url
     return Settings(
         llm_api_key=api_key,
-        llm_base_url=os.getenv("LLM_BASE_URL", default_url).rstrip("/"),
+        llm_base_url=base_url,
         llm_model=os.getenv(
             "LLM_MODEL",
             default_models.get(provider_alias, "gpt-4o-mini"),

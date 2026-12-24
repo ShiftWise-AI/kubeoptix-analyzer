@@ -22,6 +22,7 @@ class SystemSettings:
     llm_consent: bool | None = None
     status: str = ""
     default_extraction_method: str = ""
+    llm_provider_cursor: bool = False
 
 
 def _settings_base_url() -> str | None:
@@ -38,17 +39,19 @@ def _is_container_or_ocp() -> bool:
 
 
 def _parse_settings(payload: dict) -> SystemSettings:
+    provider = str(
+        payload.get("llmProvider")
+        or payload.get("provider")
+        or payload.get("activeProvider")
+        or ""
+    ).strip()
     return SystemSettings(
         language=str(payload.get("language") or "").strip(),
         cursor_api_key=str(payload.get("cursorApiKey") or "").strip(),
         cursor_model=str(payload.get("cursorModel") or "").strip(),
         llm_api_key=str(payload.get("llmApiKey") or "").strip(),
         llm_model=str(payload.get("llmModel") or "").strip(),
-        llm_provider=str(
-            payload.get("llmProvider")
-            or payload.get("provider")
-            or ""
-        ).strip(),
+        llm_provider=provider,
         llm_base_url=str(
             payload.get("llmBaseUrl")
             or payload.get("baseUrl")
@@ -70,6 +73,86 @@ def _parse_settings(payload: dict) -> SystemSettings:
     )
 
 
+def _runtime_headers() -> dict[str, str]:
+    token = os.getenv("KUBEOPTIX_INTERNAL_RUNTIME_TOKEN", "").strip()
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["X-KubeOptix-Internal-Token"] = token
+    return headers
+
+
+def fetch_runtime_llm(base_url: str) -> SystemSettings | None:
+    url = f"{base_url.rstrip('/')}/system-settings/runtime/llm"
+    timeout_s = float(os.getenv("SYSTEM_SETTINGS_TIMEOUT_S", "30"))
+    try:
+        with httpx.Client(follow_redirects=True, timeout=timeout_s) as client:
+            response = client.get(url, headers=_runtime_headers())
+            response.raise_for_status()
+            payload = response.json()
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in (401, 403):
+            if _is_container_or_ocp():
+                raise SettingsLoadError(
+                    f"Runtime LLM credentials endpoint denied access "
+                    f"(HTTP {exc.response.status_code})"
+                ) from exc
+        if exc.response.status_code == 404:
+            return None
+        if _is_container_or_ocp():
+            raise SettingsLoadError(
+                f"Runtime LLM credentials endpoint failed "
+                f"(HTTP {exc.response.status_code})"
+            ) from exc
+        return None
+    except (httpx.RequestError, httpx.InvalidURL) as exc:
+        if _is_container_or_ocp():
+            raise SettingsLoadError(
+                f"Failed to reach runtime LLM credentials endpoint: {exc}"
+            ) from exc
+        return None
+    except json.JSONDecodeError as exc:
+        if _is_container_or_ocp():
+            raise SettingsLoadError(
+                "Invalid JSON from runtime LLM credentials endpoint"
+            ) from exc
+        return None
+    if not isinstance(payload, dict):
+        return None
+    provider = str(
+        payload.get("provider")
+        or payload.get("llmProvider")
+        or payload.get("activeProvider")
+        or ""
+    ).strip().lower()
+    api_key = str(
+        payload.get("apiKey")
+        or payload.get("llmApiKey")
+        or ""
+    ).strip()
+    model = str(payload.get("model") or payload.get("llmModel") or "").strip()
+    base = str(payload.get("baseUrl") or payload.get("llmBaseUrl") or "").strip()
+    consent = (
+        bool(payload["llmConsent"])
+        if isinstance(payload.get("llmConsent"), bool)
+        else (
+            bool(payload["dataSharingConsent"])
+            if isinstance(payload.get("dataSharingConsent"), bool)
+            else None
+        )
+    )
+    return SystemSettings(
+        cursor_api_key=api_key if provider == "cursor" else "",
+        cursor_model=model if provider == "cursor" else "",
+        llm_api_key="" if provider == "cursor" else api_key,
+        llm_model="" if provider == "cursor" else model,
+        llm_provider=provider,
+        llm_base_url=base,
+        llm_consent=consent,
+        status="active",
+        llm_provider_cursor=provider == "cursor",
+    )
+
+
 def fetch_system_settings(base_url: str) -> SystemSettings:
     timeout_s = float(os.getenv("SYSTEM_SETTINGS_TIMEOUT_S", "30"))
     url = f"{base_url.rstrip('/')}/system-settings"
@@ -79,11 +162,10 @@ def fetch_system_settings(base_url: str) -> SystemSettings:
             response.raise_for_status()
             payload = response.json()
     except httpx.HTTPStatusError as exc:
-        body = exc.response.content.decode("utf-8", errors="replace").strip()
-        detail = f": {body}" if body else ""
         if _is_container_or_ocp():
             raise SettingsLoadError(
-                f"Failed to load system settings from {url} (HTTP {exc.response.status_code}){detail}"
+                f"Failed to load system settings from {url} "
+                f"(HTTP {exc.response.status_code})"
             ) from exc
         print(
             f"[agent] Warning: system settings unavailable at {url} "
@@ -116,18 +198,38 @@ def fetch_system_settings(base_url: str) -> SystemSettings:
 
 
 def apply_system_settings(settings: SystemSettings) -> None:
-    if settings.cursor_api_key:
+    os.environ["KUBEOPTIX_RUNTIME_SETTINGS_ACTIVE"] = "true"
+    if settings.llm_provider_cursor:
+        os.environ.pop("LLM_API_KEY", None)
+        os.environ.pop("LLM_MODEL", None)
+        os.environ.pop("LLM_PROVIDER", None)
+        os.environ.pop("LLM_BASE_URL", None)
+        if settings.cursor_api_key:
+            os.environ["CURSOR_API_KEY"] = settings.cursor_api_key
+        else:
+            os.environ.pop("CURSOR_API_KEY", None)
+        if settings.cursor_model:
+            os.environ["CURSOR_MODEL"] = settings.cursor_model
+    elif settings.cursor_api_key:
         os.environ["CURSOR_API_KEY"] = settings.cursor_api_key
-    if settings.cursor_model:
+    if settings.cursor_model and not settings.llm_provider_cursor:
         os.environ["CURSOR_MODEL"] = settings.cursor_model
-    if settings.llm_api_key:
+    if settings.llm_api_key and not settings.llm_provider_cursor:
         os.environ["LLM_API_KEY"] = settings.llm_api_key
+    elif not settings.llm_provider_cursor:
+        os.environ.pop("LLM_API_KEY", None)
     if settings.llm_model:
         os.environ["LLM_MODEL"] = settings.llm_model
+    elif not settings.llm_provider_cursor:
+        os.environ.pop("LLM_MODEL", None)
     if settings.llm_provider:
         os.environ["LLM_PROVIDER"] = settings.llm_provider
+    elif not settings.llm_provider_cursor:
+        os.environ.pop("LLM_PROVIDER", None)
     if settings.llm_base_url:
         os.environ["LLM_BASE_URL"] = settings.llm_base_url
+    elif not settings.llm_provider_cursor:
+        os.environ.pop("LLM_BASE_URL", None)
     if settings.llm_consent is not None:
         os.environ["LLM_DATA_CONSENT"] = (
             "true" if settings.llm_consent else "false"
@@ -160,6 +262,22 @@ def load_runtime_settings() -> bool:
     except UnsupportedLanguageError as exc:
         raise SettingsLoadError(str(exc)) from exc
     print(f"[agent] Report language: {code}")
+
+    runtime = fetch_runtime_llm(base_url)
+    if runtime is not None:
+        if runtime.llm_consent is None:
+            runtime = SystemSettings(
+                cursor_api_key=runtime.cursor_api_key,
+                cursor_model=runtime.cursor_model,
+                llm_api_key=runtime.llm_api_key,
+                llm_model=runtime.llm_model,
+                llm_provider=runtime.llm_provider,
+                llm_base_url=runtime.llm_base_url,
+                llm_consent=settings.llm_consent,
+                status=runtime.status,
+                llm_provider_cursor=runtime.llm_provider_cursor,
+            )
+        settings = runtime
 
     if not (
         settings.cursor_api_key
