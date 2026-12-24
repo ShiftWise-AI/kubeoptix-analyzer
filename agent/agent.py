@@ -26,7 +26,7 @@ from agent.report_sections import missing_required_sections
 from agent.visualization.pregenerate import (
     append_missing_visualizations,
     finalize_report_markdown,
-    format_visualization_catalog,
+    format_visualization_metadata,
     generate_all_visualizations,
 )
 
@@ -83,7 +83,7 @@ def run_assessment(
     dest = resolve_report_path(artifacts_dir, report_path)
     report = ReportBuilder(artifacts_dir=artifacts_dir)
     assets, visualizations = generate_all_visualizations(artifacts_dir)
-    viz_catalog = format_visualization_catalog(visualizations)
+    viz_catalog = format_visualization_metadata(visualizations, assets)
     if visualizations:
         print(
             f"[agent] Pre-generated {len(visualizations)} namespace visualization set(s) "

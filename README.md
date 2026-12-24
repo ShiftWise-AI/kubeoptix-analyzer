@@ -214,7 +214,11 @@ logs. Logs do not include request bodies, provider responses, or artifact conten
 | Anthropic | Supported | Messages tool use | `/models` where supported | `max_tokens`, rate limits, and permissions |
 | xAI / Grok | Supported | OpenAI-compatible Chat Completions | `/models` where supported | Provider output limits and rate limits |
 
-`LLM_TIMEOUT_S` defaults to 60 seconds and `LLM_RETRIES` defaults to 2 retries
+`list_visualizations` and the initial visualization catalog contain only figure
+metadata (ID, filename, relative path, size, dimensions, and status), never image
+contents. Pre-generated PNGs are embedded during report finalization.
+
+`LLM_TIMEOUT_S` defaults to 180 seconds and `LLM_RETRIES` defaults to 2 retries
 for retryable timeouts, rate limits, and server failures. Authentication,
 permission, malformed-response, selected-model mismatch, and response-limit
 errors stop with an actionable provider-specific message. Manual model IDs remain

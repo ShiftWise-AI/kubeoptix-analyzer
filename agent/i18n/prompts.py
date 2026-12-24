@@ -38,9 +38,9 @@ não estejam nos arquivos. Ao concluir, use write_report_section para registrar 
 seções e então responda com um resumo breve indicando que o relatório está completo.
 
 Visualizações (obrigatório):
-- Chame `list_visualizations` e copie os blocos Markdown retornados verbatim nas
-  seções do relatório. Esses blocos já contêm PNG como data URI base64
-  (`data:image/png;base64,...`).
+- Chame `list_visualizations` para consultar apenas os metadados das figuras.
+  Não copie o JSON para o relatório nem solicite conteúdo das imagens.
+  Os PNGs pré-gerados são inseridos nas seções ao finalizar o relatório.
 - NUNCA invente caminhos como `./report_assets/foo.png` — eles quebram a exportação PDF.
 - Não use Mermaid nem diagramas ASCII.
 - Para gráficos extras, chame `render_composition_chart` ou `render_topology_diagram`
@@ -93,9 +93,9 @@ record the sections and then respond with a brief final summary indicating that
 the report is complete.
 
 Visualizations (mandatory):
-- Call `list_visualizations` and copy the returned Markdown blocks verbatim into
-  the report sections. Those blocks already contain PNG as base64 data URIs
-  (`data:image/png;base64,...`).
+- Call `list_visualizations` to inspect figure metadata only.
+  Do not copy the JSON into the report or request image contents.
+  Pre-generated PNGs are inserted into the sections when the report is finalized.
 - NEVER invent image paths such as `./report_assets/foo.png` — they break PDF export.
 - Do not use Mermaid or ASCII diagrams.
 - For extra charts, call `render_composition_chart` or `render_topology_diagram`
@@ -149,9 +149,9 @@ no estén en los archivos. Al terminar, usa write_report_section para registrar 
 secciones y responde con un resumen breve indicando que el informe está completo.
 
 Visualizaciones (obligatorio):
-- Llama a `list_visualizations` y copia los bloques Markdown devueltos de forma literal
-  en las secciones del informe. Esos bloques ya contienen PNG como data URI base64
-  (`data:image/png;base64,...`).
+- Llama a `list_visualizations` para consultar solo los metadatos de las figuras.
+  No copies el JSON al informe ni solicites el contenido de las imágenes.
+  Los PNG pregenerados se insertan en las secciones al finalizar el informe.
 - NUNCA inventes rutas como `./report_assets/foo.png`: rompen la exportación a PDF.
 - No uses Mermaid ni diagramas ASCII.
 - Para gráficos adicionales, llama a `render_composition_chart` o `render_topology_diagram`
@@ -205,9 +205,9 @@ siano nei file. Al termine, usa write_report_section per registrare le sezioni e
 con un breve riepilogo che indica che il report è completo.
 
 Visualizzazioni (obbligatorio):
-- Chiama `list_visualizations` e copia i blocchi Markdown restituiti alla lettera nelle
-  sezioni del report. Quei blocchi contengono già PNG come data URI base64
-  (`data:image/png;base64,...`).
+- Chiama `list_visualizations` per consultare solo i metadati delle figure.
+  Non copiare il JSON nel report né richiedere il contenuto delle immagini.
+  I PNG pregenerati vengono inseriti nelle sezioni al completamento del report.
 - NON inventare mai percorsi come `./report_assets/foo.png`: rompono l'esportazione PDF.
 - Non usare Mermaid né diagrammi ASCII.
 - Per grafici aggiuntivi, chiama `render_composition_chart` o `render_topology_diagram`

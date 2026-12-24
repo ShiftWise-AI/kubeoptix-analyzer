@@ -118,6 +118,59 @@ class ProviderAdapterTests(unittest.TestCase):
         ], TOOLS)
         self.assertEqual(result.choices[0].message.content, "Done")
 
+    def test_gemini_thought_signatures_survive_multiple_turns(self) -> None:
+        provider = GeminiProvider(self.settings("gemini"))
+        messages = [{"role": "user", "content": "Analyze"}]
+        call_ids = []
+        for key, signature in [
+            ("thoughtSignature", "signature-1"),
+            ("thought_signature", "signature-2"),
+        ]:
+            payload = {"candidates": [{"content": {"parts": [{
+                "functionCall": {"name": "write_report_section", "args": {}},
+                key: signature,
+            }]}}]}
+            with patch.object(provider, "_post", return_value=payload):
+                response = provider.chat(messages, TOOLS)
+            call = response.choices[0].message.tool_calls[0]
+            call_ids.append(call.id)
+            messages.extend([
+                {"role": "assistant", "tool_calls": [{
+                    "id": call.id,
+                    "function": {
+                        "name": call.function.name,
+                        "arguments": call.function.arguments,
+                    },
+                }]},
+                {"role": "tool", "tool_call_id": call.id, "content": "registered"},
+            ])
+        self.assertEqual(len(set(call_ids)), 2)
+        with patch.object(provider, "_post", return_value={
+            "candidates": [{"content": {"parts": [{"text": "Done"}]}}],
+        }) as post:
+            provider.chat(messages, TOOLS)
+        contents = post.call_args.args[2]["contents"]
+        for index, signature in [(1, "signature-1"), (3, "signature-2")]:
+            part = contents[index]["parts"][0]
+            self.assertEqual(part["thoughtSignature"], signature)
+            self.assertNotIn("thoughtSignature", part["functionCall"])
+
+    def test_gemini_explicit_thought_signature_overrides_cache(self) -> None:
+        for key in ("thought_signature", "thoughtSignature"):
+            with self.subTest(key=key):
+                provider = GeminiProvider(self.settings("gemini"))
+                provider._thought_signatures["call-1"] = "cached"
+                with patch.object(provider, "_post", return_value={
+                    "candidates": [{"content": {"parts": [{"text": "Done"}]}}],
+                }) as post:
+                    provider.chat([{"role": "assistant", "tool_calls": [{
+                        "id": "call-1",
+                        key: "explicit",
+                        "function": {"name": "write_report_section", "arguments": "{}"},
+                    }]}], TOOLS)
+                part = post.call_args.args[2]["contents"][0]["parts"][0]
+                self.assertEqual(part["thoughtSignature"], "explicit")
+
     def test_anthropic_tool_call_is_normalized(self) -> None:
         provider = AnthropicProvider(self.settings("anthropic"))
         payload = {
@@ -231,6 +284,21 @@ class ProviderAdapterTests(unittest.TestCase):
             self.assertRaisesRegex(LLMTimeoutError, "timed out"),
         ):
             provider.chat([{"role": "user", "content": "Analyze"}])
+
+    def test_http_timeout_default_and_environment_override(self) -> None:
+        for env, expected in [({}, 180.0), ({"LLM_TIMEOUT_S": "60"}, 60.0)]:
+            with self.subTest(env=env), patch.dict(os.environ, env, clear=True):
+                provider = OpenAIProvider(self.settings("openai"))
+                with patch("agent.llm.httpx.Client") as client:
+                    client.return_value.__enter__.return_value.post.return_value = httpx.Response(
+                        200,
+                        json={"choices": [{
+                            "finish_reason": "stop",
+                            "message": {"content": "Done"},
+                        }]},
+                    )
+                    provider.chat([{"role": "user", "content": "Analyze"}])
+                self.assertEqual(client.call_args.kwargs["timeout"], expected)
 
 
 class ProviderEntryPointTests(unittest.TestCase):

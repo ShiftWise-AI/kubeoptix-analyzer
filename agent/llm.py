@@ -100,7 +100,7 @@ class BaseProvider:
 
 def httpx_timeout() -> str:
     import os
-    return os.getenv("LLM_TIMEOUT_S", "60")
+    return os.getenv("LLM_TIMEOUT_S", "180")
 
 
 def _sanitize_error_body(
@@ -325,6 +325,8 @@ class GeminiProvider(HTTPProvider):
     def __init__(self, settings: Settings) -> None:
         super().__init__(settings)
         self._tool_names: dict[str, str] = {}
+        self._thought_signatures: dict[str, str] = {}
+        self._tool_call_seq: int = 0
         if settings.llm_base_url:
             self.base_url = settings.llm_base_url.rstrip("/")
         else:
@@ -369,12 +371,20 @@ class GeminiProvider(HTTPProvider):
                 call_name = str(function.get("name") or "")
                 if call_id:
                     self._tool_names[call_id] = call_name
-                parts.append({
+                part_dict: dict[str, Any] = {
                     "functionCall": {
                         "name": call_name,
                         "args": args if isinstance(args, dict) else {},
                     }
-                })
+                }
+                thought_sig = (
+                    call.get("thought_signature")
+                    or call.get("thoughtSignature")
+                    or self._thought_signatures.get(call_id)
+                )
+                if thought_sig:
+                    part_dict["thoughtSignature"] = thought_sig
+                parts.append(part_dict)
             if not parts:
                 continue
             contents.append({"role": "model" if role == "assistant" else "user", "parts": parts})
@@ -428,8 +438,13 @@ class GeminiProvider(HTTPProvider):
                 call = part["functionCall"]
                 if not isinstance(call, dict) or not call.get("name"):
                     raise LLMError("Gemini response contained a malformed function call.")
+                thought_sig = part.get("thoughtSignature") or part.get("thought_signature")
+                self._tool_call_seq += 1
+                call_id = f"gemini-{self._tool_call_seq}"
+                if thought_sig:
+                    self._thought_signatures[call_id] = str(thought_sig)
                 calls.append(_tool_call(
-                    f"gemini-{len(calls)+1}",
+                    call_id,
                     str(call["name"]),
                     call.get("args") or {},
                 ))

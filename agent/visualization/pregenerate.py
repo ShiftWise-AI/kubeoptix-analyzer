@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 import logging
 import re
 import time
 from pathlib import Path
+
+from PIL import Image
 
 from agent.analysis.discovery import NamespaceArtifacts, discover_namespaces, list_apps
 from agent.analysis.observability import analyze_observability
@@ -157,6 +160,39 @@ def format_visualization_catalog(
             ]
         )
     return "\n".join(lines).rstrip()
+
+
+def format_visualization_metadata(
+    visualizations: list[NamespaceVisualizations],
+    assets: ReportAssets,
+) -> str:
+    figures = []
+    for viz in visualizations:
+        for suffix in (
+            "topology",
+            "mem_limits_by_app",
+            "cpu_limits_by_app",
+            "errors_by_app",
+            "errors_by_category",
+        ):
+            viz_id = f"{viz.namespace}_{suffix}"
+            path = assets.output_path(viz_id)
+            exists = path.is_file()
+            width = height = None
+            if exists:
+                with Image.open(path) as image:
+                    width, height = image.size
+            figures.append({
+                "namespace": viz.namespace,
+                "id": viz_id,
+                "filename": path.name,
+                "path": assets.image_relpath(viz_id),
+                "size_bytes": path.stat().st_size if exists else None,
+                "width": width,
+                "height": height,
+                "status": "ready" if exists else "missing",
+            })
+    return json.dumps({"figures": figures}, ensure_ascii=False)
 
 
 def embedded_image_count(content: str) -> int:
