@@ -4,6 +4,9 @@
 
 ### Added
 
+- Added provider-neutral structured visualization specifications for
+  architecture, workloads, communication, placement, resources, and composition
+  diagrams, with evidence validation and explicit limitations (#69).
 - Added OpenAI-compatible, Gemini, Anthropic, and xAI/Grok provider adapters,
   with normalized tool calls and tool results, model discovery and mismatch
   validation, credential-consent enforcement, and provider-specific error
