@@ -173,7 +173,10 @@ class ReportLanguageTests(unittest.TestCase):
             llm_model="model",
         )
         with patch.dict(os.environ, {"SYSTEM_SETTINGS_URL": "http://localhost:8000"}):
-            with patch("agent.system_settings.fetch_system_settings", return_value=settings):
+            with (
+                patch("agent.system_settings.fetch_system_settings", return_value=settings),
+                patch("agent.system_settings.fetch_runtime_llm", return_value=None),
+            ):
                 self.assertTrue(load_runtime_settings())
         self.assertEqual(get_report_language(), "es")
 

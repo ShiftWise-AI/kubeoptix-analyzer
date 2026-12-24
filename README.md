@@ -46,7 +46,7 @@ Both entry points invoke the same report-generation pipeline. The API runs one n
 - Identifies missing readiness/liveness probes, insecure routes, and common misconfigurations.
 - Scans logs for error patterns and observability gaps.
 - Generates PNG visualizations and embeds them into the Markdown report.
-- Renders a topology PNG for every discovered namespace using matplotlib; the LLM embeds these images rather than drawing them.
+- Renders and embeds deterministic drawsvg/resvg PNG visualizations in their report sections.
 - Produces a Markdown assessment report for a namespace or for all discovered namespaces.
 - Runs as a CLI or through an HTTP API in a containerized OpenShift deployment.
 
@@ -61,7 +61,7 @@ Collected artifacts
 Layout discovery and YAML/log inspection
   |
   v
-Pre-generated visualizations + LLM analysis
+Deterministic Core-AI analysis + one structured LLM enrichment
   |
   v
 Markdown report with embedded PNGs
@@ -100,7 +100,7 @@ flowchart LR
 
 ## Prerequisites
 
-- Python 3.9 or later and Bash.
+- Python 3.12 or later and Bash.
 - A prepared artifact directory containing collected manifests, logs, and node data.
 - An LLM provider credential for LLM-assisted report generation.
 - Helm 3 for deployment; `oc` and a cluster login for the OpenShift installation helper.
@@ -195,14 +195,14 @@ The following runtime variables are also supported:
 | `KUBEOPTIX_API_TIMEOUT_S` | No | `7200` | Per-namespace execution timeout |
 | `KUBEOPTIX_LOG_LEVEL` | No | `DEBUG` | Application logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
 | `KUBEOPTIX_PROGRESS_WINDOW_S` | No | `18` | Estimated progress window for each phase |
-| `AGENT_MAX_ITERATIONS` | No | `20` | Maximum LLM/tool iterations |
-| `AGENT_MAX_FILE_CHARS` | No | `20000` | Maximum file content read by the agent |
 | `SYSTEM_SETTINGS_TIMEOUT_S` | No | `30` | System Settings API timeout |
 
 ### LLM provider capabilities and data handling
 
-The configured provider receives the selected artifacts, prompts, and tool results
-during analysis. Enable LLM-assisted analysis only after the required consent or
+The configured provider receives one structured request containing aggregate
+the namespace, aggregate counts and deterministic finding identifiers, categories, rule IDs, severities, and
+anonymized workload IDs; raw artifacts and Secret values are not sent.
+Enable LLM-assisted analysis only after the required consent or
 data-handling approval. Provider credentials are read from the System Settings
 runtime contract or environment variables and are never printed by application
 logs. Logs do not include request bodies, provider responses, or artifact contents.
@@ -465,7 +465,11 @@ Run the available test suite with:
 python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-The tests currently focus on Markdown image embedding. End-to-end LLM analysis and OpenShift deployment checks require credentials, prepared artifacts, and a cluster, so they are not run as part of the local unit test command.
+The offline integration test mocks the LLM and blocks network connections. Set
+`KUBEOPTIX_ISSUE89_ASSESSMENT` to the `applications-lab-2` assessment directory
+to run it; otherwise it is skipped when that fixture is unavailable. The
+deterministic report engine is vendored from KubeOptix Core AI revision
+`3649bad97129915bfaf9f0cb43ac91891478ce0e` under its included Apache license.
 
 ### Container
 

@@ -23,6 +23,8 @@ RUN dnf update -y \
     && dnf install -y \
     python3 \
     python3-pip \
+    dejavu-sans-fonts \
+    dejavu-sans-mono-fonts \
     && dnf clean all \
     && useradd -m -s /bin/bash kubeoptix \
     && mkdir -p $LOG_DIR \
@@ -37,6 +39,7 @@ COPY run-ocp.sh .
 COPY api.py .
 COPY requirements.txt .
 COPY --chown=kubeoptix:kubeoptix agent/ /app/agent/
+COPY --chown=kubeoptix:kubeoptix kubeoptix_core_ai/ /app/kubeoptix_core_ai/
 
 RUN find /app/agent -type d \( -name "__pycache__" -o -name ".pytest_cache" -o -name ".mypy_cache" -o -name ".ruff_cache" -o -name ".cache" \) -prune -exec rm -rf {} + \
     && find /app/agent -type f \( -name "*.pyc" -o -name "*.pyo" -o -name "*~" -o -name ".DS_Store" \) -delete

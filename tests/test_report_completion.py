@@ -1,16 +1,11 @@
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
 from urllib.parse import unquote
 
-from agent.agent import run_assessment
-from agent.config import Settings
 from agent.i18n import SUPPORTED_LANGUAGES, clear_report_language, set_report_language, t
 from agent.report import ReportBuilder
 from agent.prompts import build_system_prompt
@@ -19,11 +14,9 @@ from agent.report_sections import (
     missing_required_sections,
     CONTRACT_SECTION_KEYS,
 )
-from agent.tools.base import FunctionTool
 from agent.tools import build_report_tools
 from agent.tools.filesystem import build_filesystem_tools
 from agent.tools.logs import build_log_tools
-from agent.visualization.report_assets import ReportAssets
 
 
 _SECTION_KEYS = (
@@ -36,23 +29,6 @@ _SECTION_KEYS = (
     "observability",
     "references",
 )
-
-
-def _response(*, content=None, tool_calls=None):
-    message = SimpleNamespace(content=content, tool_calls=tool_calls or [])
-    return SimpleNamespace(choices=[SimpleNamespace(message=message)])
-
-
-def _section_call(index: int, key: str):
-    title = f"{index}. {t(f'prompt.section.{key}')}"
-    args = {"title": title, "body": f"## {title}\n\nConteúdo verificado."}
-    return SimpleNamespace(
-        id=f"call-{index}",
-        function=SimpleNamespace(
-            name="write_report_section",
-            arguments=json.dumps(args),
-        ),
-    )
 
 
 class ReportCompletionTests(unittest.TestCase):
@@ -106,89 +82,6 @@ Resumo curto sem as seções detalhadas.
             with self.subTest(language=language):
                 set_report_language(language)
                 self.assertIn(marker, t("assessment.iteration_limit"))
-
-    def test_agent_continues_after_model_stops_at_item_three(self) -> None:
-        responses = [
-            _response(tool_calls=[_section_call(i, key) for i, key in enumerate(_SECTION_KEYS[:3], 1)]),
-            _response(content="Interrompido após o item 3."),
-            _response(tool_calls=[_section_call(i, key) for i, key in enumerate(_SECTION_KEYS[3:], 4)]),
-            _response(content="Relatório completo."),
-        ]
-        llm = SimpleNamespace(chat=Mock(side_effect=responses))
-
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            artifacts = root / "artifacts"
-            artifacts.mkdir()
-            assets = ReportAssets(root / "assets")
-            output = root / "report.md"
-
-            def build_tools(artifacts_dir, report, max_file_chars, **kwargs):
-                _ = (artifacts_dir, max_file_chars, kwargs)
-
-                def write_section(title: str, body: str) -> str:
-                    report.add_section(title, body)
-                    return "registered"
-
-                return [
-                    FunctionTool(
-                        name="write_report_section",
-                        description="Register a report section",
-                        parameters={},
-                        handler=write_section,
-                    )
-                ]
-
-            with (
-                patch("agent.agent.generate_all_visualizations", return_value=(assets, [])),
-                patch("agent.agent._initial_inventory", return_value="artifacts"),
-                patch("agent.agent.build_all_tools", side_effect=build_tools),
-                patch("agent.agent.LLMClient", return_value=llm),
-            ):
-                result = run_assessment(
-                    artifacts,
-                    Settings("key", "https://llm.example", "model", max_iterations=4),
-                    report_path=output,
-                )
-
-            report = result.read_text(encoding="utf-8")
-            self.assertTrue(output.with_name("report_appendix.md").is_file())
-            self.assertEqual(llm.chat.call_count, 4)
-            self.assertEqual(missing_required_sections([
-                (f"{index}. {t(f'prompt.section.{key}')}", "Conteúdo.")
-                for index, key in enumerate(_SECTION_KEYS, start=1)
-            ]), [])
-            for index, key in enumerate(CONTRACT_SECTION_KEYS, start=1):
-                self.assertIn(f"{index}. {t(f'prompt.section.{key}')}", report)
-            self.assertNotIn(t("report.incomplete_title"), report)
-
-    def test_iteration_limit_marks_report_incomplete(self) -> None:
-        llm = SimpleNamespace(chat=Mock(return_value=_response(content="Parcial.")))
-
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            artifacts = root / "artifacts"
-            artifacts.mkdir()
-            assets = ReportAssets(root / "assets")
-            output = root / "report.md"
-
-            with self.assertRaisesRegex(SystemExit, "Análise incompleta"):
-                with (
-                    patch("agent.agent.generate_all_visualizations", return_value=(assets, [])),
-                    patch("agent.agent._initial_inventory", return_value="artifacts"),
-                    patch("agent.agent.build_all_tools", return_value=[]),
-                    patch("agent.agent.LLMClient", return_value=llm),
-                ):
-                    run_assessment(
-                        artifacts,
-                        Settings("key", "https://llm.example", "model", max_iterations=1),
-                        report_path=output,
-                    )
-
-            report = output.read_text(encoding="utf-8")
-            self.assertIn(t("report.incomplete_title"), report)
-            self.assertIn("Seções obrigatórias pendentes:", report)
-            self.assertIn(t("prompt.section.architecture"), report)
 
     def test_empty_section_is_missing(self) -> None:
         title = t("prompt.section.executive")
