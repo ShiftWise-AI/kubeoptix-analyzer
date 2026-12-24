@@ -14,6 +14,53 @@ from resvg_py import svg_to_bytes
 WHITE = "#FFFFFF"
 MARGIN = 48
 
+THEME = {
+    "canvas": "#FFFFFF",
+    "surface": "#F8FAFC",
+    "rail": "#F1F5F9",
+    "border": "#CBD5E1",
+    "grid": "#E2E8F0",
+    "primary": "#0F172A",
+    "secondary": "#334155",
+    "muted": "#64748B",
+    "critical": "#DC2626",
+    "high": "#EA580C",
+    "medium": "#D97706",
+    "info": "#0284C7",
+    "healthy": "#16A34A",
+    "cpu": "#2563EB",
+    "memory": "#0D9488",
+    "route": "#7C3AED",
+    "config": "#475569",
+}
+
+
+def ellipsize(text: str, max_chars: int) -> str:
+    text = str(text).strip()
+    if len(text) <= max_chars:
+        return text
+    return text[: max(1, max_chars - 1)].rstrip() + "..."
+
+
+def wrap_text_lines(text: str, max_chars_per_line: int) -> list[str]:
+    text = str(text).strip()
+    if not text:
+        return [""]
+    words = text.split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        candidate = word if not current else f"{current} {word}"
+        if len(candidate) <= max_chars_per_line:
+            current = candidate
+        else:
+            if current:
+                lines.append(current)
+            current = ellipsize(word, max_chars_per_line)
+    if current:
+        lines.append(current)
+    return lines
+
 
 class VisualizationRenderError(ValueError):
     pass

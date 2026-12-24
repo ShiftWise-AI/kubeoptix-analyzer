@@ -199,7 +199,7 @@ def build_visualization_tools(
         FunctionTool(
             name="render_topology_diagram",
             description=(
-                "Gera diagrama de arquitetura PNG (matplotlib) "
+                "Gera diagrama de arquitetura PNG (drawsvg + resvg-py) "
                 "para um namespace e retorna o Markdown da imagem."
             ),
             parameters=object_schema(
