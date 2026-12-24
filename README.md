@@ -457,7 +457,9 @@ The application is deployed in OpenShift with the Helm chart under `helm/kubeopt
 The installation flow in `install.sh` performs a two-phase deployment:
 
 1. Deploy build resources and trigger the OpenShift image build.
-2. Deploy the runtime workload and verify the service is healthy.
+2. Deploy the runtime workload using the build output with `imagePullPolicy: Always`,
+   restart the StatefulSet to pull the newly built image even when its tag is
+   unchanged, wait for rollout completion, and verify the service is healthy.
 
 ### Troubleshooting
 After rollout, the Service `/health` check retries up to 12 times, with a
