@@ -23,7 +23,6 @@ RUN dnf update -y \
     && dnf install -y \
     python3 \
     python3-pip \
-    graphviz \
     && dnf clean all \
     && useradd -m -s /bin/bash kubeoptix \
     && mkdir -p $LOG_DIR \
@@ -44,12 +43,7 @@ RUN find /app/agent -type d \( -name "__pycache__" -o -name ".pytest_cache" -o -
 
 RUN python3 -m venv $VENV_DIR \
     && $VENV_DIR/bin/pip install --upgrade pip \
-    && $VENV_DIR/bin/pip install --no-cache-dir "pygraphviz==2.0.1" \
-    && $VENV_DIR/bin/pip install --no-cache-dir --no-deps "KubeDiagrams==0.8.0" \
-    && $VENV_DIR/bin/pip install --no-cache-dir diagrams graphviz2drawio \
-    && $VENV_DIR/bin/pip install --no-cache-dir -r requirements.txt \
-    && $VENV_DIR/bin/kube-diagrams --help >/dev/null \
-    && dot -V >/dev/null
+    && $VENV_DIR/bin/pip install --no-cache-dir -r requirements.txt
 
 EXPOSE 8000
 

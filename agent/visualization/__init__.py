@@ -1,4 +1,4 @@
-"""Visualizações PNG para relatórios Markdown (matplotlib + KubeDiagrams)."""
+"""Visualizações PNG para relatórios Markdown."""
 
 from agent.visualization.markdown import (
     embedded_markdown_image,
