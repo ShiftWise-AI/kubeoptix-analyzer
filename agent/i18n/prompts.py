@@ -15,9 +15,9 @@ explicativo visível ao usuário deve estar em português do Brasil. Não mistur
 Mantenha inalterados nomes de recursos, campos, identificadores, URLs, classes QoS
 (Guaranteed, Burstable, BestEffort) e valores de API.
 
-Todos os sete itens numerados abaixo são obrigatórios. Registre cada item em uma
+Todos os oito itens numerados abaixo são obrigatórios. Registre cada item em uma
 seção própria com `write_report_section`; não encerre a análise após o item 3.
-Antes de concluir, confira que os itens 1 a 7 estão presentes no relatório.
+Antes de concluir, confira que os itens 1 a 8 estão presentes no relatório.
 No item 3, primeiro inclua o PNG de cada namespace existente. Em seguida,
 avalie se há evidências para dividir aplicações independentes em namespaces
 propostos. Se houver, mostre o mapeamento das aplicações e inclua um PNG para
@@ -49,14 +49,20 @@ Visualizações (obrigatório):
   de origem, o novo nome proposto e a lista de aplicações daquele grupo. Inclua o
   Markdown retornado e identifique o diagrama como proposta.
 
-Estrutura (use estes títulos):
+Estrutura (use estes títulos, nesta ordem):
 1. Sumário executivo
-2. Inventário (subseções em tabela; 2.6 Operadores/CSVs obrigatoriamente em tabela Markdown)
-3. Arquitetura reversa (incluir o diagrama PNG de topologia)
-4. Recursos de CPU e memória (incluir os gráficos PNG de composi ção)
-5. Observabilidade / análise de logs (incluir gráficos PNG de erros quando houver dados)
-6. Achados (por severidade: alto / médio / baixo)
-7. Recomendações
+2. Plano de ação
+3. Arquitetura reversa e redistribuição
+4. Inventário de namespaces e workloads
+5. Recursos de CPU e memória
+6. ConfigMaps e dados sensíveis
+7. Observabilidade
+8. Referências utilizadas
+
+Não invente métricas, certificados, placement, redistribuição, Secrets, logs ou
+eventos ausentes nos artefatos. Registre explicitamente toda limitação.
+Detalhes técnicos, fontes e caminhos pertencem ao apêndice separado; não repita
+achados completos no apêndice. Use links relativos entre o relatório e o apêndice.
 """,
     "en-us": """\
 You are an OpenShift/Kubernetes specialist responsible for application assessment.
@@ -70,9 +76,9 @@ explanatory sentence must be in English (United States). Do not mix languages.
 Leave resource names, field names, identifiers, URLs, QoS classes
 (Guaranteed, Burstable, BestEffort), and API values unchanged.
 
-All seven numbered items below are mandatory. Record each item in its own
+All eight numbered items below are mandatory. Record each item in its own
 `write_report_section` section; do not stop after item 3. Before finishing, verify
-that items 1 through 7 are present in the report. Item 3 must first include a PNG
+that items 1 through 8 are present in the report. Item 3 must first include a PNG
 for every existing namespace. Then assess whether the evidence
 supports splitting independent applications into proposed namespaces. If so, show
 the application mapping and include a PNG for each proposed namespace, clearly
@@ -104,14 +110,18 @@ Visualizations (mandatory):
   namespace, proposed name, and applications in that group. Include its returned
   Markdown and label the diagram as a proposal.
 
-Structure (use these titles):
+Structure (use these titles, in this order):
 1. Executive summary
-2. Inventory (table subsections; 2.6 Operators/CSVs must be a Markdown table)
-3. Reverse architecture (include the topology PNG diagram)
-4. CPU and memory resources (include the composition PNG charts)
-5. Observability / log analysis (include error PNG charts when data exists)
-6. Findings (by severity: high / medium / low)
-7. Recommendations
+2. Action plan
+3. Reverse architecture and redistribution
+4. Namespace and workload inventory
+5. CPU and memory resources
+6. ConfigMaps and sensitive data
+7. Observability
+8. References used
+
+Do not invent metrics, certificates, placement, redistribution, Secrets, logs,
+or events absent from the artifacts. Record every limitation explicitly.
 """,
     "es": """\
 Eres un especialista en OpenShift/Kubernetes responsable de la evaluación de aplicaciones.
@@ -125,9 +135,9 @@ explicativo visible para el usuario debe estar en español de España. No mezcle
 Deja sin cambios los nombres de recursos, campos, identificadores, URL, clases QoS
 (Guaranteed, Burstable, BestEffort) y los valores de API.
 
-Los siete elementos numerados siguientes son obligatorios. Registra cada elemento
+Los ocho elementos numerados siguientes son obligatorios. Registra cada elemento
 en su propia sección con `write_report_section`; no termines el análisis después
-del elemento 3. Antes de finalizar, comprueba que los elementos 1 a 7 estén en el
+del elemento 3. Antes de finalizar, comprueba que los elementos 1 a 8 estén en el
 informe. El elemento 3 debe incluir el PNG específico de cada espacio de nombres
 encontrado en los artefactos. Después, evalúa si hay evidencias para dividir
 aplicaciones independientes en espacios de nombres propuestos. Si las hay, muestra
@@ -160,14 +170,18 @@ Visualizaciones (obligatorio):
   de origen, el nombre propuesto y las aplicaciones del grupo. Incluye el Markdown
   devuelto e identifica el diagrama como propuesta.
 
-Estructura (usa estos títulos):
+Estructura (usa estos títulos, en este orden):
 1. Resumen ejecutivo
-2. Inventario (subsecciones en tabla; 2.6 Operadores/CSV obligatoriamente en tabla Markdown)
-3. Arquitectura inversa (incluir el diagrama PNG de topología)
-4. Recursos de CPU y memoria (incluir los gráficos PNG de composición)
-5. Observabilidad / análisis de logs (incluir gráficos PNG de errores cuando haya datos)
-6. Hallazgos (por severidad: alto / medio / bajo)
-7. Recomendaciones
+2. Plan de acción
+3. Arquitectura inversa y redistribución
+4. Inventario de namespaces y workloads
+5. Recursos de CPU y memoria
+6. ConfigMaps y datos sensibles
+7. Observabilidad
+8. Referencias utilizadas
+
+No inventes métricas, certificados, placement, redistribución, Secrets, logs
+ni eventos ausentes en los artefactos. Registra toda limitación explícitamente.
 """,
     "it": """\
 Sei uno specialista OpenShift/Kubernetes responsabile della valutazione delle applicazioni.
@@ -181,9 +195,9 @@ testo esplicativo visibile all'utente deve essere in italiano. Non mescolare le 
 Lascia invariati nomi di risorse, campi, identificatori, URL, classi QoS
 (Guaranteed, Burstable, BestEffort) e valori delle API.
 
-Tutti e sette gli elementi numerati seguenti sono obbligatori. Registra ogni
+Tutti e otto gli elementi numerati seguenti sono obbligatori. Registra ogni
 elemento in una sezione separata con `write_report_section`; non terminare l'analisi
-dopo l'elemento 3. Prima di concludere, verifica che gli elementi da 1 a 7 siano
+dopo l'elemento 3. Prima di concludere, verifica che gli elementi da 1 a 8 siano
 presenti nel report. L'elemento 3 deve includere il PNG specifico di ogni spazio
 dei nomi esistente. Poi valuta se gli artefatti giustificano la suddivisione di
 applicazioni indipendenti in spazi dei nomi proposti. In tal caso, mostra la
@@ -216,19 +230,74 @@ Visualizzazioni (obbligatorio):
   spazio di origine, il nome proposto e le applicazioni del gruppo. Includi il Markdown
   restituito e indica il diagramma come proposta.
 
-Struttura (usa questi titoli):
+Struttura (usa questi titoli, in questo ordine):
 1. Riepilogo esecutivo
-2. Inventario (sottosezioni in tabella; 2.6 Operatori/CSV obbligatoriamente in tabella Markdown)
-3. Architettura inversa (includere il diagramma PNG della topologia)
-4. Risorse di CPU e memoria (includere i grafici PNG di composizione)
-5. Osservabilità / analisi dei log (includere i grafici PNG degli errori quando ci sono dati)
-6. Risultati (per gravità: alto / medio / basso)
-7. Raccomandazioni
+2. Piano d'azione
+3. Architettura inversa e ridistribuzione
+4. Inventario di namespace e workload
+5. Risorse CPU e memoria
+6. ConfigMap e dati sensibili
+7. Osservabilità
+8. Riferimenti utilizzati
+
+Non inventare metriche, certificati, placement, ridistribuzione, Secret, log
+o eventi assenti dagli artefatti. Registrare esplicitamente ogni limitazione.
 """,
 }
 
 PROMPT_MESSAGES: dict[str, dict[str, str]] = {
     "prompt.system": _SYSTEM,
+    "prompt.report_contract": {
+        "pt-br": (
+            "Em cada seção use apenas evidências das ferramentas. No plano de ação priorize "
+            "os achados existentes. Na arquitetura descreva a topologia e separe propostas "
+            "de fatos. No inventário inclua workloads, réplicas, probes, escalabilidade, "
+            "Services, Routes e operadores quando disponíveis. Em recursos distinga "
+            "requests/limits declarados de uso medido e explique HPA quando disponível. "
+            "Em ConfigMaps descreva apenas indícios sem expor valores de Secrets. "
+            "Em observabilidade inclua logs e recursos de monitoramento disponíveis. "
+            "Inclua referências documentais na seção 8. Não invente dados ausentes. "
+            "O apêndice é gerado automaticamente com fontes por domínio; não duplique "
+            "listagens técnicas no relatório principal. Use Markdown puro, sem HTML, "
+            "Mermaid ou diagramas ASCII. Registre cada seção exatamente uma vez."
+        ),
+        "en-us": (
+            "Use only tool evidence in each section. Prioritize existing findings in the "
+            "action plan. Describe topology and distinguish proposals from facts. In the "
+            "inventory include workloads, replicas, probes, scaling, Services, Routes and "
+            "operators when available. Distinguish declared requests/limits from measured "
+            "usage and explain HPA where available. Describe ConfigMap indicators without "
+            "exposing Secret values. Include available logs and monitoring resources in "
+            "observability. Include documentation references in section 8. Never invent "
+            "missing data. The appendix is generated automatically with sources by domain; "
+            "do not duplicate technical listings in the main report. Use pure Markdown, "
+            "without HTML, Mermaid or ASCII diagrams. Record each section exactly once."
+        ),
+        "es": (
+            "Use solo evidencias de las herramientas. Priorice los hallazgos existentes en "
+            "el plan de acción. Describa la topología y distinga propuestas de hechos. "
+            "Incluya en el inventario workloads, réplicas, sondas, escalado, Services, "
+            "Routes y operadores disponibles. Distinga requests/limits declarados del uso "
+            "medido y explique HPA cuando esté disponible. Describa indicios de ConfigMaps "
+            "sin exponer valores de Secrets. Incluya logs y recursos de monitorización "
+            "disponibles en observabilidad. Incluya referencias documentales en la sección 8. "
+            "No invente datos ausentes. El apéndice se genera automáticamente con fuentes "
+            "por dominio; no duplique listados técnicos en el informe principal. Use solo "
+            "Markdown, sin HTML, Mermaid ni diagramas ASCII. Registre cada sección una vez."
+        ),
+        "it": (
+            "Usare solo evidenze degli strumenti. Dare priorità ai rilievi esistenti nel "
+            "piano d'azione. Descrivere la topologia distinguendo proposte e fatti. "
+            "Nell'inventario includere workload, repliche, sonde, scalabilità, Service, "
+            "Route e operatori disponibili. Distinguere request/limit dichiarati e uso "
+            "misurato e descrivere HPA quando disponibile. Descrivere gli indizi nei "
+            "ConfigMap senza esporre valori dei Secret. In osservabilità includere log e "
+            "risorse di monitoraggio disponibili. Includere riferimenti nella sezione 8. "
+            "Non inventare dati mancanti. L'appendice è generata automaticamente con fonti "
+            "per ambito; non duplicare elenchi tecnici nel report principale. Usare solo "
+            "Markdown, senza HTML, Mermaid o diagrammi ASCII. Registrare ogni sezione una volta."
+        ),
+    },
     "prompt.section.executive": {
         "pt-br": "Sumário executivo",
         "en-us": "Executive summary",
@@ -236,16 +305,16 @@ PROMPT_MESSAGES: dict[str, dict[str, str]] = {
         "it": "Riepilogo esecutivo",
     },
     "prompt.section.inventory": {
-        "pt-br": "Inventário",
-        "en-us": "Inventory",
-        "es": "Inventario",
-        "it": "Inventario",
+        "pt-br": "Inventário de namespaces e workloads",
+        "en-us": "Namespace and workload inventory",
+        "es": "Inventario de namespaces y workloads",
+        "it": "Inventario di namespace e workload",
     },
     "prompt.section.architecture": {
-        "pt-br": "Arquitetura reversa",
-        "en-us": "Reverse architecture",
-        "es": "Arquitectura inversa",
-        "it": "Architettura inversa",
+        "pt-br": "Arquitetura reversa e redistribuição",
+        "en-us": "Reverse architecture and redistribution",
+        "es": "Arquitectura inversa y redistribución",
+        "it": "Architettura inversa e ridistribuzione",
     },
     "prompt.section.resources": {
         "pt-br": "Recursos de CPU e memória",

@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import yaml
+
 from agent.analysis.discovery import is_namespace_directory_name
+from agent.i18n import t
 from agent.tools.base import FunctionTool, object_schema
 
 
@@ -94,6 +97,56 @@ def build_filesystem_tools(
         if not target.is_file():
             return f"File not found: {path}"
         text = target.read_text(encoding="utf-8", errors="replace")
+        if target.suffix.lower() in {".yaml", ".yml", ".json"}:
+            try:
+                docs = list(yaml.safe_load_all(text))
+            except yaml.YAMLError:
+                raise ValueError(t("tool.invalid_manifest")) from None
+
+            visited: set[int] = set()
+
+            def contains_secret(value: object) -> bool:
+                if isinstance(value, (dict, list)):
+                    if id(value) in visited:
+                        return False
+                    visited.add(id(value))
+                if isinstance(value, dict):
+                    return value.get("kind") in ("Secret", "SecretList") or any(
+                        contains_secret(item) for item in value.values()
+                    )
+                if isinstance(value, list):
+                    return any(contains_secret(item) for item in value)
+                return False
+
+            if any(contains_secret(doc) for doc in docs):
+                summarized: set[int] = set()
+
+                def summary(value: object) -> object:
+                    if not isinstance(value, dict):
+                        return {}
+                    if id(value) in summarized:
+                        return {}
+                    summarized.add(id(value))
+                    metadata = value.get("metadata")
+                    metadata = metadata if isinstance(metadata, dict) else {}
+                    kind = value.get("kind")
+                    result: dict[str, object] = {
+                        "kind": kind if isinstance(kind, str) else None,
+                        "metadata": {
+                            key: metadata[key]
+                            for key in ("name", "namespace")
+                            if isinstance(metadata.get(key), str)
+                        },
+                    }
+                    if kind in ("List", "SecretList"):
+                        items = value.get("items")
+                        if isinstance(items, list):
+                            result["items"] = [summary(item) for item in items]
+                    return result
+
+                text = f"{t('tool.secret_manifest')}\n" + yaml.safe_dump_all(
+                    [summary(doc) for doc in docs], allow_unicode=True, sort_keys=False
+                )
         if len(text) > limit:
             return (
                 text[:limit]

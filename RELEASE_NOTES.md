@@ -11,6 +11,9 @@
 
 ### Changed
 
+- Aligned LLM assessments with the Core AI section order and added a linked
+  technical appendix with domain sources, available details, and explicit
+  evidence limitations (#68).
 - Isolated Gemini, OpenAI-compatible, Anthropic, and xAI/Grok adapters into
   provider-specific modules while preserving `agent.llm` imports and client
   selection. xAI continues to reuse the OpenAI-compatible protocol (#62).

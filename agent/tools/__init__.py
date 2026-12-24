@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agent.report import ReportBuilder
+from agent.report import ReportBuilder, validate_report_markdown
 from agent.tools.base import FunctionTool, object_schema
 from agent.tools.filesystem import build_filesystem_tools
 from agent.tools.logs import build_log_tools
@@ -21,6 +21,7 @@ def build_report_tools(
     report_dir: Path | None = None,
 ) -> list[FunctionTool]:
     def write_report_section(title: str, body: str) -> str:
+        validate_report_markdown(body)
         body = sanitize_section_markdown(
             body,
             artifacts_dir=artifacts_dir,
@@ -34,8 +35,8 @@ def build_report_tools(
             name="write_report_section",
             description=(
                 "Adds or updates a section in the final assessment report "
-                "(Markdown). Use titles such as 'Executive summary', 'Inventory', "
-                "'Findings', 'Log analysis', and 'Recommendations'."
+                "(Markdown). Register each of the eight requested sections separately "
+                "using the exact localized title. Do not include HTML or Mermaid."
             ),
             parameters=object_schema(
                 {

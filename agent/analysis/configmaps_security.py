@@ -64,7 +64,7 @@ def analyze_configmaps(ns: NamespaceArtifacts) -> ConfigMapSecurityResult:
                             app,
                             key_s,
                             "chave_suspeita",
-                            t("cm.suspicious_key", key=key_s),
+                            t("cm.suspicious_key", name=key_s),
                         )
                     )
                 for category, regex in SENSITIVE_VALUE_PATTERNS:

@@ -6,7 +6,7 @@ from agent.i18n import t
 
 
 def build_system_prompt() -> str:
-    return t("prompt.system")
+    return f"{t('prompt.system')}\n\n{t('prompt.report_contract')}"
 
 
 def build_user_prompt(

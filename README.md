@@ -397,7 +397,11 @@ The analyzer expects a prepared artifact tree similar to:
     pods-logs/
 ```
 
-The output report is written to the selected report path or to the default generated report inside the artifact directory.
+The LLM assessment writes the selected report and a separate `<report>_appendix.md`
+alongside it. The main report links to technical sources and domain details in the
+appendix, which links back to the corresponding sections. Runtime usage, certificate
+assessment, observed placement, and actual redistribution are not inferred from
+missing data. Local analysis without an LLM retains its existing single-report format.
 
 ### HTTP API
 
