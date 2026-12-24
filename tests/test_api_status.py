@@ -21,6 +21,33 @@ class AssessmentLanguageContextTests(unittest.TestCase):
         clear_report_language()
         api._update_status(progress=0, running=False, phase="idle")
 
+    def test_worker_publishes_deterministic_bundle_without_legacy_postprocessing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assessment_dir = root / "assessment"
+            namespace_dir = assessment_dir / "demo"
+            (namespace_dir / "resources").mkdir(parents=True)
+            reports_dir = root / "reports"
+            reports_dir.mkdir()
+            content = "# report\n\n![chart][fig-chart]\n\n[fig-chart]: data:image/png;base64,iVBOR\n"
+
+            def run_command(command, **kwargs):
+                report = Path(command[command.index("--report") + 1])
+                report.write_text(content, encoding="utf-8")
+                report.with_name("llm-demo_appendix.md").write_text("# Appendix\n", encoding="utf-8")
+                (report.parent / "llm-demo_assets" / "chart.png").write_bytes(b"png")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with (
+                patch("api._run_command_with_progress", side_effect=run_command),
+                patch("api.postprocess_report_file") as postprocess,
+            ):
+                api._execute_assessment([namespace_dir], assessment_dir, reports_dir, 30)
+            postprocess.assert_not_called()
+            self.assertEqual((reports_dir / "llm-demo.md").read_text(encoding="utf-8"), content)
+            self.assertTrue((reports_dir / "llm-demo_assets" / "chart.png").is_file())
+            self.assertEqual(api._snapshot_status()["status"], "done")
+
     def test_worker_postprocess_uses_request_language_and_finishes(self) -> None:
         execute_assessment = api._execute_assessment
         for language in ("pt-br", "es"):

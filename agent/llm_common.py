@@ -167,11 +167,15 @@ class HTTPProvider(BaseProvider):
         headers: dict[str, str],
         payload: dict[str, Any],
     ) -> dict[str, Any]:
-        retries = max(0, int(__import__("os").getenv("LLM_RETRIES", "2")))
+        structured = bool(getattr(self, "_structured_schema", None))
+        retries = (
+            0 if structured
+            else max(0, int(__import__("os").getenv("LLM_RETRIES", "2")))
+        )
         last_error: Exception | None = None
         for attempt in range(retries + 1):
             try:
-                with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
+                with httpx.Client(timeout=self.timeout, follow_redirects=not structured) as client:
                     response = client.post(url, headers=headers, json=payload)
             except httpx.TimeoutException as exc:
                 last_error = LLMTimoutError("Provider request timed out.")

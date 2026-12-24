@@ -4,6 +4,9 @@
 
 ### Added
 
+- Added the Core AI deterministic assessment engine, including RES findings,
+  localized 17-section Markdown reports, evidence appendices, and embedded
+  drawsvg/resvg visualizations (#89).
 - Added transactional namespace LLM report bundles with
   `llm-<namespace>.md`, `llm-<namespace>_appendix.md`, and
   `llm-<namespace>_assets/`, plus the aggregated `llm-reports.zip` download
@@ -21,6 +24,9 @@
 
 ### Changed
 
+- Replaced the report-section tool-calling loop with one structured LLM
+  enrichment request and a localized deterministic fallback. Raw artifacts and
+  Secret values are excluded from the request (#89).
 - Removed KubeDiagrams and its container dependencies; namespace topology
   rendering now uses the existing Matplotlib implementation (#70).
 - Aligned LLM assessments with the Core AI section order and added a linked
@@ -54,6 +60,9 @@
 
 ### Validation status
 
+- Issue #89: 113 Python tests passed offline with network connections blocked,
+  including mocked LLM enrichment, fallback, and anti-stub checks against
+  `applications-lab-2`. Real-provider validation was not performed.
 - The issue #70 implementation does not yet satisfy all acceptance criteria:
   layout overlap and chart-only inputs, relative image links, failure
   propagation, and comprehensive four-language rendering tests remain open.

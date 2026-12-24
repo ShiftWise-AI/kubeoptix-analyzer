@@ -783,18 +783,21 @@ def _execute_assessment(
                 logger.error("Assessment exited unsuccessfully namespace=%s exit_code=%s", namespace_dir.name, completed.returncode)
                 has_error = True
             result = {"namespace": namespace_dir.name, "report": str(report_file), "command": command, "exit_code": completed.returncode, "stdout": completed.stdout, "stderr": completed.stderr}
+            legacy_generated = False
             if not report_file.is_file():
                 legacy_report = reports_dir / f"{namespace_dir.name}.md"
                 if legacy_report.is_file() and legacy_report.stat().st_mtime >= run_started_at:
                     shutil.copy2(legacy_report, report_file)
+                    legacy_generated = True
                     appendix_file.write_text(
                         f"# Appendix\n\n[Return](./{report_file.name})\n",
                         encoding="utf-8",
                     )
             if report_file.is_file() and report_file.stat().st_size > 0:
                 logger.debug("Post-processing report=%s bytes=%s", report_file, report_file.stat().st_size)
-                postprocess = postprocess_report_file(report_file, namespace_dir)
-                print(f"[api] Post-processed {report_file.name}: {postprocess['embedded']} PNG(s) embedded, removed scripts={postprocess['removed_scripts']}")
+                if legacy_generated:
+                    postprocess = postprocess_report_file(report_file, namespace_dir)
+                    print(f"[api] Post-processed {report_file.name}: {postprocess['embedded']} PNG(s) embedded, removed scripts={postprocess['removed_scripts']}")
                 try:
                     _publish_llm_bundle(reports_dir, namespace_dir.name, staging_dir)
                 except Exception as exc:

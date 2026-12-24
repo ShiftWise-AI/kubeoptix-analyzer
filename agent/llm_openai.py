@@ -37,7 +37,7 @@ class OpenAIProvider(HTTPProvider):
                 "json_schema": {
                     "name": "assessment_enrichment",
                     "strict": True,
-                    "schema": sanitize_schema(structured_schema),
+                    "schema": structured_schema,
                 },
             }
         if tools:

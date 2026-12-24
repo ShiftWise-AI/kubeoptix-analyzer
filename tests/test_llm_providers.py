@@ -17,6 +17,7 @@ from agent.llm import (
     GeminiProvider,
     LLMAuthError,
     LLMError,
+    LLMClient,
     LLMModelMismatchError,
     LLMRateLimitError,
     LLMPermissionError,
@@ -124,6 +125,30 @@ assert type(client._provider) is provider_class
         call = response.choices[0].message.tool_calls[0]
         self.assertEqual(call.id, "call-1")
         self.assertEqual(call.function.name, "write_report_section")
+
+    def test_openai_structured_response_preserves_strict_schema(self) -> None:
+        from agent.llm_enrichment import SCHEMA
+
+        payload = {"choices": [{"message": {"content": '{"ok": true}'}}]}
+        with patch.object(OpenAIProvider, "_post", return_value=payload) as post:
+            result = LLMClient(self.settings("openai")).chat_json(
+                [{"role": "user", "content": "Analyze"}], SCHEMA,
+            )
+        self.assertEqual(result, {"ok": True})
+        schema = post.call_args.args[2]["response_format"]["json_schema"]["schema"]
+        self.assertFalse(schema["additionalProperties"])
+        self.assertFalse(schema["properties"]["risk_correlations"]["items"]["additionalProperties"])
+
+    def test_structured_request_does_not_retry_provider_failure(self) -> None:
+        from agent.llm_enrichment import SCHEMA
+
+        response = httpx.Response(503, request=httpx.Request("POST", "https://example.invalid"))
+        with patch("httpx.Client.post", return_value=response) as post:
+            with self.assertRaises(LLMError):
+                LLMClient(self.settings("openai")).chat_json(
+                    [{"role": "user", "content": "Analyze"}], SCHEMA,
+                )
+        post.assert_called_once()
 
     def test_gemini_tool_call_and_result(self) -> None:
         provider = GeminiProvider(self.settings("gemini"))

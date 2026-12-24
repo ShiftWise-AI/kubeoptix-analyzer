@@ -31,7 +31,7 @@ def _report_stats(path: Path) -> None:
 def main() -> None:
     configure_logging()
     parser = argparse.ArgumentParser(
-        description="OpenShift assessment via the configured LLM provider (ReAct + tools)."
+        description="Deterministic OpenShift assessment with structured LLM enrichment."
     )
     parser.add_argument(
         "--artifacts",
