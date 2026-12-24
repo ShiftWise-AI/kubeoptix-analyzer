@@ -52,7 +52,7 @@ Both entry points invoke the same report-generation pipeline. The API runs one n
 
 ## Architecture & Ecosystem Role
 
-Analyzer consumes artifacts collected by [KubeOptix Harvester](https://github.com/ShiftWise-AI/kubeoptix-harvester). Its CLI and HTTP API invoke the same report-generation pipeline. Cursor SDK remains the default SDK path when `CURSOR_API_KEY` is available. External providers are selected with `LLM_PROVIDER`; supported values are `openai`, `gemini`, `anthropic`, and `xai` (`grok` and provider aliases are also accepted). `--llm` explicitly selects Cursor SDK.
+Analyzer consumes artifacts collected by [KubeOptix Harvester](https://github.com/ShiftWise-AI/kubeoptix-harvester). Its CLI and HTTP API invoke the same report-generation pipeline. External providers are selected with `LLM_PROVIDER`; supported values are `openai`, `gemini`, `anthropic`, and `xai` (`grok` and provider aliases are also accepted).
 
 ```text
 Collected artifacts
@@ -73,7 +73,7 @@ flowchart LR
     Artifacts --> Analyzer[KubeOptix Analyzer]
     CLI[CLI] --> Analyzer
     API[HTTP API] --> Analyzer
-    Analyzer --> Providers[Optional Cursor, OpenAI, Gemini, Anthropic, or xAI/Grok provider]
+    Analyzer --> Providers[OpenAI, Gemini, Anthropic, or xAI/Grok provider]
     Analyzer --> Reports[Markdown reports and PNG visualizations]
     Reports --> Dashboard[KubeOptix Dashboard]
 ```
@@ -142,10 +142,6 @@ For local development, copy `.env.example` to `.env` and configure one provider:
 ```dotenv
 SYSTEM_SETTINGS_URL=http://localhost:8000
 
-# Cursor SDK provider
-CURSOR_API_KEY=
-CURSOR_MODEL=default
-
 # OpenAI-compatible provider
 LLM_API_KEY=
 LLM_BASE_URL=https://api.openai.com/v1
@@ -168,30 +164,22 @@ LLM_PROVIDER=openai
 # LLM_MODEL=grok-2-latest
 ```
 
-`SYSTEM_SETTINGS_URL` points to a service exposing `GET /system-settings`. The analyzer reads `cursorApiKey`, `cursorModel`, `llmApiKey`, `llmModel`, and `status` from its JSON response. When the URL is configured locally but unavailable, the application warns and falls back to `.env`. In a container or OpenShift, an unreachable or missing system-settings service stops startup rather than silently continuing.
+`SYSTEM_SETTINGS_URL` points to a service exposing `GET /system-settings`. The analyzer reads language and status from this endpoint and provider credentials from the runtime endpoint. When the URL is configured locally but unavailable, the application warns and falls back to `.env`. In a container or OpenShift, an unreachable or missing system-settings service stops startup rather than silently continuing.
 
 The API propagates the validated report-language context from `/run` to its
 assessment worker, including Markdown postprocessing. Missing or unsupported
 languages remain errors; no default language is substituted.
 
-When an external provider or Cursor SDK is selected, the analysis sends selected
+When an external provider is selected, the analysis sends selected
 artifact content to that provider to generate the report. Set
-`LLM_DATA_CONSENT=false` to stop external and Cursor analysis. Provider keys,
+`LLM_DATA_CONSENT=false` to stop external analysis. Provider keys,
 raw provider responses, and artifact bodies are not written to application logs.
-
-Cursor remains a distinct SDK workflow. It is not modeled as an
-OpenAI-compatible HTTP adapter: credentials and model selection come from
-`CURSOR_API_KEY` and `CURSOR_MODEL`, and model discovery is performed only by
-the Cursor SDK contract. OpenAI, Gemini, Anthropic, and xAI use the provider
-adapters implemented by the Analyzer.
 
 The following runtime variables are also supported:
 
 | Variable | Required | Default | Purpose |
 | :--- | :---: | :--- | :--- |
 | `SYSTEM_SETTINGS_URL` | No | `http://localhost:8000` in `.env.example` | Base URL for the system-settings API |
-| `CURSOR_API_KEY` | For Cursor | — | Cursor SDK credential |
-| `CURSOR_MODEL` | No | `default` in `.env.example` | Cursor model identifier |
 | `LLM_API_KEY` | For compatible API | — | OpenAI-compatible API credential |
 | `LLM_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
 | `LLM_MODEL` | No | `gpt-4o-mini` | OpenAI-compatible model identifier |
@@ -241,12 +229,6 @@ Stage logs identify visualization generation, LLM requests, Markdown finalizatio
 process exit codes, and timeouts. Exceptions include tracebacks.
 SDK/HTTP request-body debug logging is not enabled; application logs do not add
 credentials, prompts, or artifact contents.
-
-If the Cursor bridge exits with `ERR_MODULE_NOT_FOUND` for `@anysphere/proto`,
-rebuild the image using the current Containerfile. The SDK wheel includes this
-private dependency, but running `npm install` inside its bridge directory prunes
-it. The image patches public dependencies separately and checks bridge module
-loading with `--help` during the build.
 
 After deployment, follow the analyzer pod logs and poll progress:
 
@@ -387,16 +369,6 @@ The local execution path is driven by the project scripts:
 
 The report argument can be either a Markdown file or an output directory. If omitted, the default is `<artifacts>/assessment-report.md`. `run.sh` creates `.venv` when needed and installs `requirements.txt` on every invocation; use `python -m agent` directly when dependencies are already installed.
 
-Examples:
-
-```bash
-# Cursor SDK provider selected automatically when CURSOR_API_KEY is set
-./run.sh --artifacts ./data/assessment --report ./data/reports/assessment.md
-
-# Force Cursor SDK provider
-./run.sh --llm --artifacts ./data/assessment --report ./data/reports/assessment.md
-```
-
 The analyzer expects a prepared artifact tree similar to:
 
 ```text
@@ -492,7 +464,7 @@ still exits with an error and does not run post-install cleanup.
 
 - If the artifact directory is missing or malformed, the analyzer exits with a clear path error.
 - If `SYSTEM_SETTINGS_URL` is unreachable, returns inactive status, or provides no usable credentials in OpenShift, inspect the configuration service and its `/system-settings` response.
-- If no credentials are available, set `CURSOR_API_KEY` or `LLM_API_KEY`; `--llm` specifically requires `CURSOR_API_KEY`.
+- If no credentials are available, configure the selected provider in System Settings or set its corresponding API key.
 - If the API reports that a namespace is missing, inspect `/assessment/folders` and verify that the folder name matches exactly.
 - If the Helm installation cannot find the release namespace or BuildConfig, verify the namespace exists, `oc whoami` is authenticated, and the chart was installed with the correct values file.
 - If the application fails health checks, inspect the pod logs and the service proxy status in OpenShift.

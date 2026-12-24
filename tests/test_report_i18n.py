@@ -32,7 +32,7 @@ from agent.i18n import (
     t,
 )
 from agent.i18n import UnsupportedLanguageError
-from agent.prompts import build_cursor_prompt, build_system_prompt
+from agent.prompts import build_system_prompt
 from agent.report import ReportBuilder
 from agent.system_settings import SettingsLoadError, SystemSettings, load_runtime_settings
 from agent.visualization.pregenerate import (
@@ -93,12 +93,7 @@ class ReportLanguageTests(unittest.TestCase):
         for code, marker in markers.items():
             set_report_language(code)
             system = build_system_prompt()
-            cursor = build_cursor_prompt("/tmp/report.md")
             self.assertIn(marker, system)
-            self.assertIn(marker, cursor)
-            self.assertIn("/tmp/report.md", cursor)
-            self.assertGreaterEqual(cursor.count("report.md"), 2)
-            self.assertNotIn("{report_path}", cursor)
 
     def test_visualization_catalog_headings(self) -> None:
         viz = NamespaceVisualizations("demo", "topo", "mem", "cpu", "ea", "ec")

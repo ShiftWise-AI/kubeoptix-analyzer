@@ -33,7 +33,6 @@ def validate_llm_env() -> None:
             "(LLM_DATA_CONSENT=false)."
         )
 
-    cursor_key = os.getenv("CURSOR_API_KEY", "").strip()
     llm_key = os.getenv("LLM_API_KEY", "").strip()
     provider_keys = (
         os.getenv("GEMINI_API_KEY", "").strip(),
@@ -42,13 +41,12 @@ def validate_llm_env() -> None:
         os.getenv("XAI_API_KEY", "").strip(),
     )
 
-    if cursor_key or llm_key or any(provider_keys):
+    if llm_key or any(provider_keys):
         return
 
     raise SystemExit(
         "Assessment requires credentials from the system settings API or .env. "
         "Configure SYSTEM_SETTINGS_URL (OpenShift) or set one of:\n"
-        "- CURSOR_API_KEY (Cursor SDK)\n"
         "- LLM_API_KEY (OpenAI-compatible API)\n"
         "- GEMINI_API_KEY, ANTHROPIC_API_KEY, or XAI_API_KEY\n"
         "See .env.example for the expected format."

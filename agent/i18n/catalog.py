@@ -153,22 +153,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "Se alcanzó el límite de iteraciones antes de registrar todas las secciones obligatorias.",
         "Limite di iterazioni raggiunto prima di registrare tutte le sezioni obbligatorie.",
     ),
-    "assessment.cursor_continuing": msg(
-        "Continuando a análise; seções pendentes: {sections}",
-        "Continuing assessment; missing sections: {sections}",
-        "Continuando la evaluación; secciones pendientes: {sections}",
-        "Valutazione in continuazione; sezioni mancanti: {sections}",
-    ),
-    "assessment.cursor_incomplete": msg(
-        "Análise via Cursor incompleta após {attempts} tentativas de continuação. "
-        "Seções pendentes: {sections}. Relatório parcial: {path}",
-        "Cursor assessment remains incomplete after {attempts} continuation attempts. "
-        "Missing sections: {sections}. Partial report: {path}",
-        "La evaluación de Cursor sigue incompleta después de {attempts} intentos de continuación. "
-        "Secciones pendientes: {sections}. Informe parcial: {path}",
-        "La valutazione Cursor è ancora incompleta dopo {attempts} tentativi di continuazione. "
-        "Sezioni mancanti: {sections}. Report parziale: {path}",
-    ),
     "viz.none": msg(
         "Nenhuma visualização foi gerada (nenhum namespace encontrado).",
         "No visualization was generated (no namespace found).",
@@ -252,16 +236,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "Errors by category",
         "Errores por categoría",
         "Errori per categoria",
-    ),
-    "viz.cursor_note": msg(
-        "Visualizações PNG já geradas (incorpore os blocos Markdown abaixo nas seções "
-        "correspondentes do relatório; não gere novamente se os arquivos já existem):",
-        "PNG visualizations already generated (paste the Markdown blocks below into the "
-        "matching report sections; do not generate them again if the files already exist):",
-        "Visualizaciones PNG ya generadas (incorpore los bloques Markdown siguientes en las "
-        "secciones correspondientes del informe; no las genere de nuevo si los archivos ya existen):",
-        "Visualizzazioni PNG già generate (incorporare i blocchi Markdown seguenti nelle "
-        "sezioni corrispondenti del report; non generarle di nuovo se i file esistono già):",
     ),
     "tool.no_data": msg(
         "Nenhum dado fornecido para o gráfico.",

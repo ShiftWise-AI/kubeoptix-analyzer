@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -227,6 +231,63 @@ class ProviderAdapterTests(unittest.TestCase):
             self.assertRaisesRegex(LLMTimeoutError, "timed out"),
         ):
             provider.chat([{"role": "user", "content": "Analyze"}])
+
+
+class ProviderEntryPointTests(unittest.TestCase):
+    def test_openshift_wrapper_does_not_force_cursor(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            interpreter = Path(tmp) / "python"
+            interpreter.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', encoding="utf-8")
+            interpreter.chmod(0o755)
+            env = dict(os.environ, VENV_DIR=str(Path(tmp) / "venv"), PYTHON_BIN=str(interpreter))
+            result = subprocess.run(
+                ["bash", str(root / "run-ocp.sh"), "--artifacts", "/tmp/artifacts"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+        self.assertNotIn("--llm", result.stdout.splitlines())
+        self.assertIn("--artifacts", result.stdout.splitlines())
+
+    def test_gemini_is_selected_even_if_cursor_key_is_present(self) -> None:
+        from agent.__main__ import main
+        from agent.i18n import clear_report_language
+        from agent.system_settings import SystemSettings
+
+        self.addCleanup(clear_report_language)
+        env = {
+            "SYSTEM_SETTINGS_URL": "http://settings.example",
+            "CURSOR_API_KEY": "stale-key",
+        }
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch.object(sys, "argv", ["agent", "--artifacts", "/tmp/artifacts"]),
+            patch(
+                "agent.system_settings.fetch_system_settings",
+                return_value=SystemSettings(language="pt-br", status="active"),
+            ),
+            patch(
+                "agent.system_settings.fetch_runtime_llm",
+                return_value=SystemSettings(
+                    llm_provider="gemini", llm_api_key="test-key", llm_model="gemini-test"
+                ),
+            ),
+            patch("agent.__main__._report_stats"),
+            patch("agent.agent.run_assessment", return_value=Path("/tmp/report.md")) as run,
+        ):
+            main()
+
+        self.assertEqual(run.call_args.args[1].llm_provider, "gemini")
+        self.assertEqual(run.call_args.args[1].llm_model, "gemini-test")
+
+    def test_cursor_key_alone_is_not_a_supported_credential(self) -> None:
+        from agent.config import validate_llm_env
+
+        with patch.dict(os.environ, {"CURSOR_API_KEY": "stale-key"}, clear=True):
+            with self.assertRaises(SystemExit):
+                validate_llm_env()
 
 
 if __name__ == "__main__":

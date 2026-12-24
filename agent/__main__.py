@@ -1,10 +1,9 @@
-"""CLI: python -m agent --artifacts ./folder [--report path] [--llm]."""
+"""CLI: python -m agent --artifacts ./folder [--report path]."""
 
 from __future__ import annotations
 
 import argparse
 import logging
-import os
 import re
 from pathlib import Path
 
@@ -32,9 +31,7 @@ def _report_stats(path: Path) -> None:
 def main() -> None:
     configure_logging()
     parser = argparse.ArgumentParser(
-        description=(
-            "OpenShift assessment via Cursor SDK or OpenAI-compatible LLM (ReAct + tools)."
-        )
+        description="OpenShift assessment via the configured LLM provider (ReAct + tools)."
     )
     parser.add_argument(
         "--artifacts",
@@ -51,11 +48,6 @@ def main() -> None:
             "(default: <artifacts>/assessment-report.md)"
         ),
     )
-    parser.add_argument(
-        "--llm",
-        action="store_true",
-        help="Force Cursor SDK LLM mode (requires CURSOR_API_KEY)",
-    )
     args = parser.parse_args()
 
     artifacts = Path(args.artifacts)
@@ -69,46 +61,14 @@ def main() -> None:
         raise SystemExit(str(exc)) from exc
     validate_llm_env()
 
-    cursor_key = os.getenv("CURSOR_API_KEY", "").strip()
-    openai_key = os.getenv("LLM_API_KEY", "").strip()
-    provider_key = any(
-        os.getenv(name, "").strip()
-        for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY")
-    )
+    from agent.agent import run_assessment
+    from agent.config import get_settings
 
-    if args.llm:
-        if not cursor_key:
-            raise SystemExit(
-                "--llm requires CURSOR_API_KEY (configure via SYSTEM_SETTINGS_URL or .env)."
-            )
-        from agent.cursor_assess import run_cursor_assessment
-
-        out = run_cursor_assessment(artifacts, report)
-        _report_stats(out)
-        return
-
-    if cursor_key:
-        from agent.cursor_assess import run_cursor_assessment
-
-        out = run_cursor_assessment(artifacts, report)
-        _report_stats(out)
-        return
-
-    if openai_key or provider_key:
-        from agent.agent import run_assessment
-        from agent.config import get_settings
-
-        settings = get_settings()
-        print(f"[agent] Provider: {settings.llm_provider}")
-        print(f"[agent] Model: {settings.llm_model}")
-        out = run_assessment(artifacts, settings, report_path=report)
-        _report_stats(out)
-        return
-
-    raise SystemExit(
-        "Could not start analysis: no credentials available.\n"
-        "Configure CURSOR_API_KEY or LLM_API_KEY via system settings or .env."
-    )
+    settings = get_settings()
+    print(f"[agent] Provider: {settings.llm_provider}")
+    print(f"[agent] Model: {settings.llm_model}")
+    out = run_assessment(artifacts, settings, report_path=report)
+    _report_stats(out)
 
 
 if __name__ == "__main__":

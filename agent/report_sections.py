@@ -17,18 +17,6 @@ REQUIRED_SECTION_KEYS = (
     "findings",
     "recommendations",
 )
-CURSOR_REQUIRED_SECTION_KEYS = (
-    "executive",
-    "inventory",
-    "architecture",
-    "resources",
-    "observability",
-    "configmaps",
-    "action_plan",
-    "references",
-)
-
-
 def _normalize_heading(value: str) -> str:
     value = re.sub(r"^\s*#{1,6}\s*", "", value.strip())
     value = re.sub(r"^\s*\d+[.)]\s*", "", value)

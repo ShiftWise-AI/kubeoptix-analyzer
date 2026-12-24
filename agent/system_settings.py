@@ -13,8 +13,6 @@ import httpx
 @dataclass(frozen=True)
 class SystemSettings:
     language: str = ""
-    cursor_api_key: str = ""
-    cursor_model: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
     llm_provider: str = ""
@@ -22,7 +20,6 @@ class SystemSettings:
     llm_consent: bool | None = None
     status: str = ""
     default_extraction_method: str = ""
-    llm_provider_cursor: bool = False
 
 
 def _settings_base_url() -> str | None:
@@ -47,8 +44,6 @@ def _parse_settings(payload: dict) -> SystemSettings:
     ).strip()
     return SystemSettings(
         language=str(payload.get("language") or "").strip(),
-        cursor_api_key=str(payload.get("cursorApiKey") or "").strip(),
-        cursor_model=str(payload.get("cursorModel") or "").strip(),
         llm_api_key=str(payload.get("llmApiKey") or "").strip(),
         llm_model=str(payload.get("llmModel") or "").strip(),
         llm_provider=provider,
@@ -141,15 +136,12 @@ def fetch_runtime_llm(base_url: str) -> SystemSettings | None:
         )
     )
     return SystemSettings(
-        cursor_api_key=api_key if provider == "cursor" else "",
-        cursor_model=model if provider == "cursor" else "",
-        llm_api_key="" if provider == "cursor" else api_key,
-        llm_model="" if provider == "cursor" else model,
+        llm_api_key=api_key,
+        llm_model=model,
         llm_provider=provider,
         llm_base_url=base,
         llm_consent=consent,
         status="active",
-        llm_provider_cursor=provider == "cursor",
     )
 
 
@@ -199,36 +191,21 @@ def fetch_system_settings(base_url: str) -> SystemSettings:
 
 def apply_system_settings(settings: SystemSettings) -> None:
     os.environ["KUBEOPTIX_RUNTIME_SETTINGS_ACTIVE"] = "true"
-    if settings.llm_provider_cursor:
-        os.environ.pop("LLM_API_KEY", None)
-        os.environ.pop("LLM_MODEL", None)
-        os.environ.pop("LLM_PROVIDER", None)
-        os.environ.pop("LLM_BASE_URL", None)
-        if settings.cursor_api_key:
-            os.environ["CURSOR_API_KEY"] = settings.cursor_api_key
-        else:
-            os.environ.pop("CURSOR_API_KEY", None)
-        if settings.cursor_model:
-            os.environ["CURSOR_MODEL"] = settings.cursor_model
-    elif settings.cursor_api_key:
-        os.environ["CURSOR_API_KEY"] = settings.cursor_api_key
-    if settings.cursor_model and not settings.llm_provider_cursor:
-        os.environ["CURSOR_MODEL"] = settings.cursor_model
-    if settings.llm_api_key and not settings.llm_provider_cursor:
+    if settings.llm_api_key:
         os.environ["LLM_API_KEY"] = settings.llm_api_key
-    elif not settings.llm_provider_cursor:
+    else:
         os.environ.pop("LLM_API_KEY", None)
     if settings.llm_model:
         os.environ["LLM_MODEL"] = settings.llm_model
-    elif not settings.llm_provider_cursor:
+    else:
         os.environ.pop("LLM_MODEL", None)
     if settings.llm_provider:
         os.environ["LLM_PROVIDER"] = settings.llm_provider
-    elif not settings.llm_provider_cursor:
+    else:
         os.environ.pop("LLM_PROVIDER", None)
     if settings.llm_base_url:
         os.environ["LLM_BASE_URL"] = settings.llm_base_url
-    elif not settings.llm_provider_cursor:
+    else:
         os.environ.pop("LLM_BASE_URL", None)
     if settings.llm_consent is not None:
         os.environ["LLM_DATA_CONSENT"] = (
@@ -267,22 +244,17 @@ def load_runtime_settings() -> bool:
     if runtime is not None:
         if runtime.llm_consent is None:
             runtime = SystemSettings(
-                cursor_api_key=runtime.cursor_api_key,
-                cursor_model=runtime.cursor_model,
                 llm_api_key=runtime.llm_api_key,
                 llm_model=runtime.llm_model,
                 llm_provider=runtime.llm_provider,
                 llm_base_url=runtime.llm_base_url,
                 llm_consent=settings.llm_consent,
                 status=runtime.status,
-                llm_provider_cursor=runtime.llm_provider_cursor,
             )
         settings = runtime
 
     if not (
-        settings.cursor_api_key
-        or settings.cursor_model
-        or settings.llm_api_key
+        settings.llm_api_key
         or settings.llm_model
         or settings.llm_provider
         or settings.llm_base_url
@@ -295,11 +267,7 @@ def load_runtime_settings() -> bool:
 
     apply_system_settings(settings)
     print(f"[agent] Loaded runtime settings from {base_url}/system-settings")
-    if settings.cursor_api_key:
-        print(
-            f"[agent] Provider: Cursor SDK (model={settings.cursor_model or 'default'})"
-        )
-    elif settings.llm_api_key:
+    if settings.llm_api_key:
         provider = settings.llm_provider or "openai"
         print(
             f"[agent] Provider: {provider} "

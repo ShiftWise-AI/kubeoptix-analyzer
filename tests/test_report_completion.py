@@ -1,20 +1,16 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
-import sys
 from tempfile import TemporaryDirectory
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 from agent.agent import run_assessment
 from agent.config import Settings
-from agent.cursor_assess import run_cursor_assessment
 from agent.i18n import clear_report_language, set_report_language, t
 from agent.report_sections import (
-    CURSOR_REQUIRED_SECTION_KEYS,
     REQUIRED_SECTION_KEYS,
     missing_required_sections,
 )
@@ -68,18 +64,6 @@ class ReportCompletionTests(unittest.TestCase):
             list(_SECTION_KEYS[3:]),
         )
 
-        cursor_sections = [
-            (f"{index}. {t(f'prompt.section.{key}')}", "")
-            for index, key in enumerate(CURSOR_REQUIRED_SECTION_KEYS, start=1)
-        ]
-        self.assertEqual(
-            missing_required_sections(
-                cursor_sections,
-                required_keys=CURSOR_REQUIRED_SECTION_KEYS,
-            ),
-            [],
-        )
-
     def test_summary_outline_does_not_count_as_completed_sections(self) -> None:
         report = """\
 # Resultado da análise
@@ -102,14 +86,6 @@ Resumo curto sem as seções detalhadas.
             missing_required_sections([("", report)]),
             list(REQUIRED_SECTION_KEYS),
         )
-        self.assertEqual(
-            missing_required_sections(
-                [("", report)],
-                required_keys=CURSOR_REQUIRED_SECTION_KEYS,
-            ),
-            list(CURSOR_REQUIRED_SECTION_KEYS),
-        )
-
     def test_completion_messages_follow_report_language(self) -> None:
         expected = {
             "pt-br": "Limite de iterações",
@@ -203,73 +179,6 @@ Resumo curto sem as seções detalhadas.
             self.assertIn(t("report.incomplete_title"), report)
             self.assertIn("Seções obrigatórias pendentes:", report)
             self.assertIn(t("prompt.section.architecture"), report)
-
-    def test_cursor_assessment_continues_when_report_stops_at_item_three(self) -> None:
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            artifacts = root / "artifacts"
-            artifacts.mkdir()
-            output = root / "report.md"
-            assets = ReportAssets(root / "assets")
-            calls = 0
-            prompts: list[str] = []
-            call_options: list[dict] = []
-            nested_manifests = artifacts / "resources" / "other" / "nested"
-            nested_manifests.mkdir(parents=True)
-            (nested_manifests / "custom-resource.yaml").write_text(
-                "apiVersion: example.io/v1\nkind: CustomResource\nmetadata:\n  name: sample\n",
-                encoding="utf-8",
-            )
-
-            def prompt(prompt_text, options):
-                prompts.append(prompt_text)
-                call_options.append(options)
-                nonlocal calls
-                calls += 1
-                if calls == 1:
-                    section_keys = CURSOR_REQUIRED_SECTION_KEYS[:3]
-                    start = 1
-                else:
-                    section_keys = CURSOR_REQUIRED_SECTION_KEYS[3:]
-                    start = 4
-                with output.open("a" if calls > 1 else "w", encoding="utf-8") as report:
-                    for index, key in enumerate(section_keys, start=start):
-                        title = f"{index}. {t(f'prompt.section.{key}')}"
-                        report.write(f"\n## {title}\n\nConteúdo verificado.\n")
-                return SimpleNamespace(status="completed", result="Report saved")
-
-            sdk = ModuleType("cursor_sdk")
-            sdk.Agent = SimpleNamespace(prompt=prompt)
-            sdk.AgentOptions = lambda **kwargs: kwargs
-            sdk.LocalAgentOptions = lambda **kwargs: kwargs
-
-            with (
-                patch.dict(sys.modules, {"cursor_sdk": sdk}),
-                patch.dict(os.environ, {"CURSOR_API_KEY": "test-key"}),
-                patch(
-                    "agent.visualization.pregenerate.generate_all_visualizations",
-                    return_value=(assets, []),
-                ),
-            ):
-                result = run_cursor_assessment(artifacts, output)
-
-            self.assertEqual(calls, 2)
-            self.assertIn("CustomResource", prompts[0])
-            self.assertIn(t("prompt.recursive_manifest_inventory"), prompts[0])
-            self.assertIn(str(output.resolve()), prompts[0])
-            self.assertEqual(
-                call_options[0]["local"]["dirs"],
-                [str(output.parent.resolve())],
-            )
-            report = result.read_text(encoding="utf-8")
-            self.assertEqual(
-                missing_required_sections(
-                    [("", report)],
-                    required_keys=CURSOR_REQUIRED_SECTION_KEYS,
-                ),
-                [],
-            )
-
 
 if __name__ == "__main__":
     unittest.main()
