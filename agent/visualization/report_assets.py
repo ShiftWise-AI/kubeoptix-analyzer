@@ -22,6 +22,11 @@ from agent.visualization.models import (
 from agent.visualization.png.assets import safe_asset_filename
 from agent.visualization.png.composition import render_composition_png
 from agent.visualization.png.flowchart import render_flowchart_png
+from agent.visualization.markdown import markdown_image
+from agent.visualization.spec_renderer import (
+    VisualizationRenderError,
+    render_specification_png,
+)
 
 
 def collect_topology_manifests(ns: NamespaceArtifacts) -> tuple[Path, ...]:
@@ -126,6 +131,25 @@ class ReportAssets:
 
     def image_relpath(self, viz_id: str) -> str:
         return f"{self.prefix}/{safe_asset_filename(viz_id)}"
+
+    def render_visualization_spec(
+        self,
+        visualization: Mapping[str, object],
+    ) -> tuple[str, str]:
+        viz_id = str(visualization["id"])
+        title = str(visualization["title"])
+        status = str(visualization["status"])
+        if status == "unavailable":
+            return "", t("viz.source_unavailable")
+        output = self.output_path(viz_id)
+        try:
+            render_specification_png(visualization, output)
+        except VisualizationRenderError as exc:
+            raise VisualizationRenderError(f"{viz_id}: {exc}") from exc
+        return self.image_relpath(viz_id), markdown_image(
+            title,
+            self.image_relpath(viz_id),
+        )
 
     def render_composition(
         self,

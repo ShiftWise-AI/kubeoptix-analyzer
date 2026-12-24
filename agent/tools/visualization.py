@@ -21,6 +21,7 @@ from agent.visualization.specification import (
     validate_visualization_spec,
     visualization_spec_schema,
 )
+from agent.visualization.spec_renderer import VisualizationRenderError
 
 
 def build_visualization_tools(
@@ -121,10 +122,42 @@ def build_visualization_tools(
             normalized = validate_visualization_spec(payload)
         except VisualizationSpecError as exc:
             return t("tool.visualization_spec_invalid", error=str(exc))
+        llm_sections: dict[str, list[str]] = {}
+        rendered_ids: list[str] = []
+        try:
+            for visualization in normalized["visualizations"]:
+                relpath, markdown = assets.render_visualization_spec(visualization)
+                section = str(visualization["section"])
+                title = str(visualization["title"])
+                if relpath:
+                    llm_sections.setdefault(section, []).append(
+                        f"### {title}\n\n{markdown}"
+                    )
+                    rendered_ids.append(str(visualization["id"]))
+                else:
+                    llm_sections.setdefault(section, []).append(
+                        f"### {title}\n\n{markdown}"
+                    )
+        except VisualizationRenderError as exc:
+            return t("tool.visualization_spec_invalid", error=str(exc))
+        if llm_sections:
+            catalog.append(NamespaceVisualizations(
+                namespace="llm",
+                topology_md="",
+                memory_chart_md="",
+                cpu_chart_md="",
+                errors_by_app_md="",
+                errors_by_category_md="",
+                llm_sections=llm_sections,
+            ))
         return (
             t("tool.visualization_spec_accepted")
             + "\n"
-            + json.dumps(normalized, ensure_ascii=False)
+            + json.dumps({
+                "contract_version": normalized["contract_version"],
+                "rendered_ids": rendered_ids,
+                "visualizations": normalized["visualizations"],
+            }, ensure_ascii=False)
         )
 
     return [

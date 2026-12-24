@@ -268,6 +268,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "No se generó ninguna visualización (no se encontró ningún espacio de nombres).",
         "Nessuna visualizzazione generata (nessuno spazio dei nomi trovato).",
     ),
+    "viz.source_unavailable": msg(
+        "Limitação: a fonte desta visualização não está disponível.",
+        "Limitation: the source for this visualization is unavailable.",
+        "Limitación: la fuente de esta visualización no está disponible.",
+        "Limitazione: la fonte di questa visualizzazione non è disponibile.",
+    ),
     "viz.intro": msg(
         "Gráficos e diagramas embutidos como PNG base64 no corpo do relatório.",
         "Charts and diagrams embedded as base64 PNG in the report body.",
