@@ -1,33 +1,73 @@
-"""Cliente LLM OpenAI-compatible."""
+"""LLM provider selection and backwards-compatible imports."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from openai import OpenAI
+import httpx
 
 from agent.config import Settings
+from agent.llm_anthropic import AnthropicProvider as AnthropicProvider
+from agent.llm_common import (
+    BaseProvider as BaseProvider,
+    HTTPProvider as HTTPProvider,
+    LLMAuthError as LLMAuthError,
+    LLMError as LLMError,
+    LLMModelMismatchError as LLMModelMismatchError,
+    LLMPermissionError as LLMPermissionError,
+    LLMRateLimitError as LLMRateLimitError,
+    LLMResponseLimitError as LLMResponseLimitError,
+    LLMTimoutError as LLMTimoutError,
+    LLMTimeoutError as LLMTimeoutError,
+    _request_error as _request_error,
+    _sanitize_error_body as _sanitize_error_body,
+    _text_response as _text_response,
+    _tool_call as _tool_call,
+    httpx_timeout as httpx_timeout,
+    logger as logger,
+)
+from agent.llm_gemini import GeminiProvider as GeminiProvider, _gemini_schema as _gemini_schema
+from agent.llm_openai import OpenAIProvider as OpenAIProvider
+from agent.llm_xai import XAIProvider as XAIProvider
+
+
+def normalize_provider(provider: str) -> str:
+    value = (provider or "openai").strip().lower().replace("_", "-")
+    aliases = {
+        "google": "gemini",
+        "google-ai": "gemini",
+        "claude": "anthropic",
+        "grok": "xai",
+        "openai-compatible": "openai",
+    }
+    return aliases.get(value, value)
+
+
+PROVIDER_CLASSES: dict[str, type[BaseProvider]] = {
+    "openai": OpenAIProvider,
+    "gemini": GeminiProvider,
+    "anthropic": AnthropicProvider,
+    "xai": XAIProvider,
+}
 
 
 class LLMClient:
     def __init__(self, settings: Settings) -> None:
+        provider = normalize_provider(settings.llm_provider)
+        if provider not in PROVIDER_CLASSES:
+            raise LLMError(
+                f"Unsupported LLM provider '{provider}'. "
+                "Supported providers: openai, gemini, anthropic, xai."
+            )
+        self._provider = PROVIDER_CLASSES[provider](settings)
         self._model = settings.llm_model
-        self._client = OpenAI(
-            api_key=settings.llm_api_key,
-            base_url=settings.llm_base_url,
-        )
 
     def chat(
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
     ) -> Any:
-        kwargs: dict[str, Any] = {
-            "model": self._model,
-            "messages": messages,
-        }
-        if tools:
-            kwargs["tools"] = tools
-            kwargs["tool_choice"] = "auto"
+        return self._provider.chat(messages, tools)
 
-        return self._client.chat.completions.create(**kwargs)
+    def validate_model(self) -> bool:
+        return self._provider.validate_model()

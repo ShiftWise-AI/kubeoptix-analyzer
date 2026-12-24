@@ -33,5 +33,5 @@ fi
 
 cd "$ROOT_DIR"
 
-echo "[run-ocp.sh] Running agent via Cursor SDK"
-"$PYTHON_CMD" -m agent --llm "$@"
+echo "[run-ocp.sh] Running agent"
+"$PYTHON_CMD" -m agent "$@"

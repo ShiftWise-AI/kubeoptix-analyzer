@@ -11,7 +11,7 @@ from agent.i18n import t
 from agent.tools.base import FunctionTool, object_schema
 from agent.visualization.pregenerate import (
     NamespaceVisualizations,
-    format_visualization_catalog,
+    format_visualization_metadata,
     generate_all_visualizations,
 )
 from agent.visualization.report_assets import ReportAssets
@@ -23,7 +23,7 @@ def build_visualization_tools(
     catalog: list[NamespaceVisualizations],
 ) -> list[FunctionTool]:
     def list_visualizations() -> str:
-        return format_visualization_catalog(catalog)
+        return format_visualization_metadata(catalog, assets)
 
     def render_composition_chart(
         viz_id: str,
@@ -99,19 +99,19 @@ def build_visualization_tools(
         return result
 
     def regenerate_visualizations() -> str:
-        nonlocal catalog
-        _, catalog = generate_all_visualizations(artifacts_dir)
+        nonlocal assets, catalog
+        assets, catalog = generate_all_visualizations(artifacts_dir)
         return (
             f"{t('tool.regenerated', count=len(catalog))}\n\n"
-            + format_visualization_catalog(catalog)
+            + format_visualization_metadata(catalog, assets)
         )
 
     return [
         FunctionTool(
             name="list_visualizations",
             description=(
-                "Lista blocos Markdown com PNG embutido em base64 (data URI). "
-                "Copie o texto retornado verbatim para o relatório."
+                "Lista apenas metadados das figuras: ID, arquivo, tamanho, dimensões, "
+                "status e caminho relativo. As imagens são inseridas ao finalizar o relatório."
             ),
             parameters=object_schema({}),
             handler=list_visualizations,
@@ -189,7 +189,7 @@ def build_visualization_tools(
             name="regenerate_visualizations",
             description=(
                 "Regenera todos os gráficos e diagramas padrão dos namespaces "
-                "e retorna o catálogo Markdown atualizado."
+                "e retorna os metadados atualizados, sem conteúdo das imagens."
             ),
             parameters=object_schema({}),
             handler=regenerate_visualizations,

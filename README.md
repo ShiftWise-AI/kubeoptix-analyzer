@@ -52,7 +52,7 @@ Both entry points invoke the same report-generation pipeline. The API runs one n
 
 ## Architecture & Ecosystem Role
 
-Analyzer consumes artifacts collected by [KubeOptix Harvester](https://github.com/ShiftWise-AI/kubeoptix-harvester). Its CLI and HTTP API invoke the same report-generation pipeline. For the CLI, Cursor SDK is selected when `CURSOR_API_KEY` is available; an OpenAI-compatible provider is selected when `LLM_API_KEY` is available; `--llm` explicitly selects Cursor SDK. Provider selection is delegated to the same CLI script by the API.
+Analyzer consumes artifacts collected by [KubeOptix Harvester](https://github.com/ShiftWise-AI/kubeoptix-harvester). Its CLI and HTTP API invoke the same report-generation pipeline. External providers are selected with `LLM_PROVIDER`; supported values are `openai`, `gemini`, `anthropic`, and `xai` (`grok` and provider aliases are also accepted).
 
 ```text
 Collected artifacts
@@ -73,7 +73,7 @@ flowchart LR
     Artifacts --> Analyzer[KubeOptix Analyzer]
     CLI[CLI] --> Analyzer
     API[HTTP API] --> Analyzer
-    Analyzer --> Providers[Optional Cursor or OpenAI-compatible provider]
+    Analyzer --> Providers[OpenAI, Gemini, Anthropic, or xAI/Grok provider]
     Analyzer --> Reports[Markdown reports and PNG visualizations]
     Reports --> Dashboard[KubeOptix Dashboard]
 ```
@@ -128,40 +128,67 @@ The project analyzes files; it does not collect data from or modify a live clust
 
 In OpenShift, runtime credentials are loaded from the platform API:
 
-- `GET {SYSTEM_SETTINGS_URL}/system-settings`
-- fields used: `cursorApiKey`, `cursorModel`, `llmApiKey`, `llmModel`, `status`
+- `GET {SYSTEM_SETTINGS_URL}/system-settings` for language and status;
+- `GET {SYSTEM_SETTINGS_URL}/system-settings/runtime/llm` for the active provider,
+  model, optional base URL, and credential.
+
+The runtime endpoint is controlled by `X-KubeOptix-Internal-Token` when
+`KUBEOPTIX_INTERNAL_RUNTIME_TOKEN` is configured. General settings responses
+must not be used to obtain provider secrets. The legacy `/system-settings`
+fields remain a local-development compatibility fallback.
 
 For local development, copy `.env.example` to `.env` and configure one provider:
 
 ```dotenv
 SYSTEM_SETTINGS_URL=http://localhost:8000
 
-# Cursor SDK provider
-CURSOR_API_KEY=
-CURSOR_MODEL=default
-
 # OpenAI-compatible provider
 LLM_API_KEY=
 LLM_BASE_URL=https://api.openai.com/v1
 LLM_MODEL=gpt-4o-mini
+LLM_PROVIDER=openai
+
+# Gemini
+# LLM_PROVIDER=gemini
+# GEMINI_API_KEY=
+# LLM_MODEL=gemini-2.0-flash
+
+# Anthropic
+# LLM_PROVIDER=anthropic
+# ANTHROPIC_API_KEY=
+# LLM_MODEL=claude-3-5-sonnet-latest
+
+# xAI/Grok
+# LLM_PROVIDER=xai
+# XAI_API_KEY=
+# LLM_MODEL=grok-2-latest
 ```
 
-`SYSTEM_SETTINGS_URL` points to a service exposing `GET /system-settings`. The analyzer reads `cursorApiKey`, `cursorModel`, `llmApiKey`, `llmModel`, and `status` from its JSON response. When the URL is configured locally but unavailable, the application warns and falls back to `.env`. In a container or OpenShift, an unreachable or missing system-settings service stops startup rather than silently continuing.
+`SYSTEM_SETTINGS_URL` points to a service exposing `GET /system-settings`. The analyzer reads language and status from this endpoint and provider credentials from the runtime endpoint. When the URL is configured locally but unavailable, the application warns and falls back to `.env`. In a container or OpenShift, an unreachable or missing system-settings service stops startup rather than silently continuing.
 
 The API propagates the validated report-language context from `/run` to its
 assessment worker, including Markdown postprocessing. Missing or unsupported
 languages remain errors; no default language is substituted.
+
+When an external provider is selected, the analysis sends selected
+artifact content to that provider to generate the report. Set
+`LLM_DATA_CONSENT=false` to stop external analysis. Provider keys,
+raw provider responses, and artifact bodies are not written to application logs.
 
 The following runtime variables are also supported:
 
 | Variable | Required | Default | Purpose |
 | :--- | :---: | :--- | :--- |
 | `SYSTEM_SETTINGS_URL` | No | `http://localhost:8000` in `.env.example` | Base URL for the system-settings API |
-| `CURSOR_API_KEY` | For Cursor | — | Cursor SDK credential |
-| `CURSOR_MODEL` | No | `default` in `.env.example` | Cursor model identifier |
 | `LLM_API_KEY` | For compatible API | — | OpenAI-compatible API credential |
 | `LLM_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
 | `LLM_MODEL` | No | `gpt-4o-mini` | OpenAI-compatible model identifier |
+| `LLM_PROVIDER` | No | `openai` | `openai`, `gemini`, `anthropic`, or `xai` |
+| `GEMINI_API_KEY` | For Gemini | — | Gemini/Google provider credential |
+| `ANTHROPIC_API_KEY` | For Anthropic | — | Anthropic provider credential |
+| `XAI_API_KEY` | For xAI/Grok | — | xAI provider credential |
+| `LLM_DATA_CONSENT` | No | `true` | Set to `false` to disable sending artifacts to an external LLM |
+`KUBEOPTIX_INTERNAL_RUNTIME_TOKEN` | For protected runtime settings | — | Internal token sent to `/system-settings/runtime/llm` |
 | `KUBEOPTIX_API_HOST` | No | `0.0.0.0` | HTTP bind address |
 | `KUBEOPTIX_API_PORT` | No | `8000` | HTTP port |
 | `KUBEOPTIX_RUN_SCRIPT` | No | `run-ocp.sh` | Script invoked by the API for each namespace |
@@ -172,6 +199,45 @@ The following runtime variables are also supported:
 | `AGENT_MAX_FILE_CHARS` | No | `20000` | Maximum file content read by the agent |
 | `SYSTEM_SETTINGS_TIMEOUT_S` | No | `30` | System Settings API timeout |
 
+### LLM provider capabilities and data handling
+
+The configured provider receives the selected artifacts, prompts, and tool results
+during analysis. Enable LLM-assisted analysis only after the required consent or
+data-handling approval. Provider credentials are read from the System Settings
+runtime contract or environment variables and are never printed by application
+logs. Logs do not include request bodies, provider responses, or artifact contents.
+
+| Provider | Tool calling | Native HTTP format | Model discovery | Typical limits |
+| :--- | :--- | :--- | :--- | :--- |
+| OpenAI / compatible | Supported | Chat Completions | `/models` where supported | Provider output limits and rate limits |
+| Gemini | Supported | `generateContent` function calls | `/models` | Safety blocks and response-token limits |
+| Anthropic | Supported | Messages tool use | `/models` where supported | `max_tokens`, rate limits, and permissions |
+| xAI / Grok | Supported | OpenAI-compatible Chat Completions | `/models` where supported | Provider output limits and rate limits |
+
+`list_visualizations` and the initial visualization catalog contain only figure
+metadata (ID, filename, relative path, size, dimensions, and status), never image
+contents. Pre-generated PNGs are embedded during report finalization.
+
+`LLM_TIMEOUT_S` defaults to 180 seconds and `LLM_RETRIES` defaults to 2 retries
+for retryable timeouts, rate limits, and server failures. Authentication,
+permission, malformed-response, selected-model mismatch, and response-limit
+errors stop with an actionable provider-specific message. Manual model IDs remain
+supported; account-aware discovery is used when the provider exposes it.
+
+Each provider has its own module: `agent/llm_gemini.py`, `agent/llm_openai.py`,
+`agent/llm_anthropic.py`, and `agent/llm_xai.py`. Gemini's payload mapping, schema
+conversion, model discovery, and thought signatures remain isolated.
+`agent/llm.py` retains compatible imports and provider selection;
+`agent/llm_common.py` contains only shared transport, errors, and response helpers.
+xAI preserves its existing reuse of the OpenAI-compatible adapter, so changes to
+that adapter require both OpenAI and xAI checks. Changes to shared transport
+require regression validation for all providers.
+
+Run the isolated Gemini regression checks with
+`python3 -m pytest -q tests/test_llm_gemini.py tests/test_llm_providers.py -k gemini`.
+Run all adapter checks with
+`python3 -m pytest -q tests/test_llm_gemini.py tests/test_llm_providers.py`.
+
 ### Debugging report generation
 
 Debug logging is enabled by default in the CLI, container, and Helm chart.
@@ -181,12 +247,6 @@ Stage logs identify visualization generation, LLM requests, Markdown finalizatio
 process exit codes, and timeouts. Exceptions include tracebacks.
 SDK/HTTP request-body debug logging is not enabled; application logs do not add
 credentials, prompts, or artifact contents.
-
-If the Cursor bridge exits with `ERR_MODULE_NOT_FOUND` for `@anysphere/proto`,
-rebuild the image using the current Containerfile. The SDK wheel includes this
-private dependency, but running `npm install` inside its bridge directory prunes
-it. The image patches public dependencies separately and checks bridge module
-loading with `--help` during the build.
 
 After deployment, follow the analyzer pod logs and poll progress:
 
@@ -327,16 +387,6 @@ The local execution path is driven by the project scripts:
 
 The report argument can be either a Markdown file or an output directory. If omitted, the default is `<artifacts>/assessment-report.md`. `run.sh` creates `.venv` when needed and installs `requirements.txt` on every invocation; use `python -m agent` directly when dependencies are already installed.
 
-Examples:
-
-```bash
-# Cursor SDK provider selected automatically when CURSOR_API_KEY is set
-./run.sh --artifacts ./data/assessment --report ./data/reports/assessment.md
-
-# Force Cursor SDK provider
-./run.sh --llm --artifacts ./data/assessment --report ./data/reports/assessment.md
-```
-
 The analyzer expects a prepared artifact tree similar to:
 
 ```text
@@ -421,7 +471,9 @@ The application is deployed in OpenShift with the Helm chart under `helm/kubeopt
 The installation flow in `install.sh` performs a two-phase deployment:
 
 1. Deploy build resources and trigger the OpenShift image build.
-2. Deploy the runtime workload and verify the service is healthy.
+2. Deploy the runtime workload using the build output with `imagePullPolicy: Always`,
+   restart the StatefulSet to pull the newly built image even when its tag is
+   unchanged, wait for rollout completion, and verify the service is healthy.
 
 ### Troubleshooting
 After rollout, the Service `/health` check retries up to 12 times, with a
@@ -432,7 +484,7 @@ still exits with an error and does not run post-install cleanup.
 
 - If the artifact directory is missing or malformed, the analyzer exits with a clear path error.
 - If `SYSTEM_SETTINGS_URL` is unreachable, returns inactive status, or provides no usable credentials in OpenShift, inspect the configuration service and its `/system-settings` response.
-- If no credentials are available, set `CURSOR_API_KEY` or `LLM_API_KEY`; `--llm` specifically requires `CURSOR_API_KEY`.
+- If no credentials are available, configure the selected provider in System Settings or set its corresponding API key.
 - If the API reports that a namespace is missing, inspect `/assessment/folders` and verify that the folder name matches exactly.
 - If the Helm installation cannot find the release namespace or BuildConfig, verify the namespace exists, `oc whoami` is authenticated, and the chart was installed with the correct values file.
 - If the application fails health checks, inspect the pod logs and the service proxy status in OpenShift.

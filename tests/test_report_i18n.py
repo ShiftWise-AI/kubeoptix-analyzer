@@ -32,7 +32,7 @@ from agent.i18n import (
     t,
 )
 from agent.i18n import UnsupportedLanguageError
-from agent.prompts import build_cursor_prompt, build_system_prompt
+from agent.prompts import build_system_prompt
 from agent.report import ReportBuilder
 from agent.system_settings import SettingsLoadError, SystemSettings, load_runtime_settings
 from agent.visualization.pregenerate import (
@@ -93,12 +93,7 @@ class ReportLanguageTests(unittest.TestCase):
         for code, marker in markers.items():
             set_report_language(code)
             system = build_system_prompt()
-            cursor = build_cursor_prompt("/tmp/report.md")
             self.assertIn(marker, system)
-            self.assertIn(marker, cursor)
-            self.assertIn("/tmp/report.md", cursor)
-            self.assertGreaterEqual(cursor.count("report.md"), 2)
-            self.assertNotIn("{report_path}", cursor)
 
     def test_visualization_catalog_headings(self) -> None:
         viz = NamespaceVisualizations("demo", "topo", "mem", "cpu", "ea", "ec")
@@ -238,7 +233,7 @@ class SystemSettingsFetchTests(unittest.TestCase):
             return httpx.Response(503, text="database unavailable")
 
         self.assertEqual(self.fetch(unavailable), SystemSettings())
-        with self.assertRaisesRegex(SettingsLoadError, "HTTP 503.*database unavailable"):
+        with self.assertRaisesRegex(SettingsLoadError, "HTTP 503"):
             self.fetch(unavailable, in_container=True)
 
     def test_fetch_preserves_transport_failure_behavior(self):
@@ -267,6 +262,46 @@ class SystemSettingsFetchTests(unittest.TestCase):
         with patch("agent.system_settings._is_container_or_ocp", return_value=True):
             with self.assertRaises(SettingsLoadError):
                 system_settings.fetch_system_settings("file:///etc/passwd")
+
+    def test_fetch_runtime_llm_uses_internal_token_and_safe_fields(self):
+        def respond(request):
+            self.assertEqual(
+                str(request.url),
+                "https://settings.example/system-settings/runtime/llm",
+            )
+            self.assertEqual(
+                request.headers["X-KubeOptix-Internal-Token"],
+                "internal-token",
+            )
+            return httpx.Response(
+                200,
+                json={
+                    "provider": "gemini",
+                    "model": "gemini-test",
+                    "baseUrl": "",
+                    "apiKey": "runtime-secret",
+                },
+            )
+
+        client = httpx.Client(
+            transport=httpx.MockTransport(respond),
+            follow_redirects=True,
+            timeout=7.0,
+        )
+        with (
+            patch.dict(
+                os.environ,
+                {"KUBEOPTIX_INTERNAL_RUNTIME_TOKEN": "internal-token"},
+                clear=False,
+            ),
+            patch("agent.system_settings.httpx.Client", return_value=client),
+        ):
+            settings = system_settings.fetch_runtime_llm("https://settings.example")
+
+        self.assertIsNotNone(settings)
+        self.assertEqual(settings.llm_provider, "gemini")
+        self.assertEqual(settings.llm_model, "gemini-test")
+        self.assertEqual(settings.llm_api_key, "runtime-secret")
 
 
 if __name__ == "__main__":
