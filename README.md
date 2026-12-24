@@ -227,6 +227,8 @@ supported; account-aware discovery is used when the provider exposes it.
 Each provider has its own module: `agent/llm_gemini.py`, `agent/llm_openai.py`,
 `agent/llm_anthropic.py`, and `agent/llm_xai.py`. Gemini's payload mapping, schema
 conversion, model discovery, and thought signatures remain isolated.
+Gemini converts JSON Schema `const` constraints to single-value `enum` constraints
+recursively before sending tool declarations, without modifying other providers' schemas.
 `agent/llm.py` retains compatible imports and provider selection;
 `agent/llm_common.py` contains only shared transport, errors, and response helpers.
 xAI preserves its existing reuse of the OpenAI-compatible adapter, so changes to

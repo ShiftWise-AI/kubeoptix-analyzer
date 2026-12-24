@@ -27,12 +27,14 @@ def _gemini_schema(schema: Any) -> Any:
         return schema
     result = {}
     for key, value in schema.items():
-        if key in {"$schema", "additionalProperties", "default", "title"}:
+        if key in {"$schema", "additionalProperties", "default", "title", "const"}:
             continue
         if key in {"properties", "patternProperties", "definitions", "$defs"} and isinstance(value, dict):
             result[key] = {name: _gemini_schema(item) for name, item in value.items()}
         else:
             result[key] = _gemini_schema(value)
+    if "const" in schema:
+        result["enum"] = [schema["const"]]
     return result
 
 

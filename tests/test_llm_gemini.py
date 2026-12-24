@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 import subprocess
 import sys
 import unittest
@@ -8,9 +9,63 @@ from unittest.mock import patch
 from agent.config import Settings
 from agent.llm import AnthropicProvider, LLMClient, LLMError, OpenAIProvider, XAIProvider
 from agent.llm_gemini import GeminiProvider
+from agent.visualization.specification import visualization_spec_schema
 
 
 class GeminiIsolationTests(unittest.TestCase):
+    def test_visualization_contract_const_is_sent_as_enum(self) -> None:
+        provider = GeminiProvider(Settings(
+            llm_api_key="test-key", llm_base_url="", llm_model="gemini-test", llm_provider="gemini",
+        ))
+        parameters = visualization_spec_schema()
+        original = deepcopy(parameters)
+        tool = {"type": "function", "function": {
+            "name": "register_visualization_spec",
+            "parameters": parameters,
+        }}
+        with patch.object(provider, "_post", return_value={
+            "candidates": [{"content": {"parts": [{"text": "Done"}]}}],
+        }) as post:
+            provider.chat([{"role": "user", "content": "Analyze"}], [tool])
+        sent = post.call_args.args[2]["tools"][0]["functionDeclarations"][0]["parameters"]
+        self.assertEqual(sent["properties"]["contract_version"], {
+            "type": "string",
+            "enum": [original["properties"]["contract_version"]["const"]],
+        })
+        self.assertEqual(sent["required"], original["required"])
+        self.assertEqual(parameters, original)
+
+    def test_nested_consts_preserve_values_and_property_names(self) -> None:
+        provider = GeminiProvider(Settings(
+            llm_api_key="test-key", llm_base_url="", llm_model="gemini-test", llm_provider="gemini",
+        ))
+        for value in ("fixed", "", 0, False):
+            with self.subTest(value=value):
+                tool = {"type": "function", "function": {
+                    "name": "nested",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "const": {
+                                "type": "array",
+                                "items": {"const": value},
+                            },
+                            "choice": {"type": "string", "enum": ["a", "b"]},
+                        },
+                        "required": ["const"],
+                    },
+                }}
+                with patch.object(provider, "_post", return_value={
+                    "candidates": [{"content": {"parts": [{"text": "Done"}]}}],
+                }) as post:
+                    provider.chat([{"role": "user", "content": "Analyze"}], [tool])
+                sent = post.call_args.args[2]["tools"][0]["functionDeclarations"][0]["parameters"]
+                self.assertEqual(sent["properties"]["const"]["items"], {"enum": [value]})
+                self.assertEqual(sent["properties"]["choice"], {
+                    "type": "string", "enum": ["a", "b"],
+                })
+                self.assertEqual(sent["required"], ["const"])
+
     def test_other_provider_failures_do_not_change_gemini_tool_history(self) -> None:
         client = LLMClient(Settings(
             llm_api_key="test-key",
