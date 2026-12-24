@@ -41,6 +41,8 @@ Visualizações (obrigatório):
 - Chame `list_visualizations` para consultar apenas os metadados das figuras.
   Não copie o JSON para o relatório nem solicite conteúdo das imagens.
   Os PNGs pré-gerados são inseridos nas seções ao finalizar o relatório.
+- Para especificar uma nova visualização, use apenas `submit_visualization_spec`;
+  forneça o contrato versionado, evidências existentes e nenhum código executável.
 - NUNCA invente caminhos como `./report_assets/foo.png` — eles quebram a exportação PDF.
 - Não use Mermaid nem diagramas ASCII.
 - Para gráficos extras, chame `render_composition_chart` ou `render_topology_diagram`
@@ -102,6 +104,8 @@ Visualizations (mandatory):
 - Call `list_visualizations` to inspect figure metadata only.
   Do not copy the JSON into the report or request image contents.
   Pre-generated PNGs are inserted into the sections when the report is finalized.
+- To specify a new visualization, use only `submit_visualization_spec`;
+  provide the versioned contract, existing evidence, and no executable code.
 - NEVER invent image paths such as `./report_assets/foo.png` — they break PDF export.
 - Do not use Mermaid or ASCII diagrams.
 - For extra charts, call `render_composition_chart` or `render_topology_diagram`
@@ -162,6 +166,8 @@ Visualizaciones (obligatorio):
 - Llama a `list_visualizations` para consultar solo los metadatos de las figuras.
   No copies el JSON al informe ni solicites el contenido de las imágenes.
   Los PNG pregenerados se insertan en las secciones al finalizar el informe.
+- Para especificar una visualización nueva, usa solo `submit_visualization_spec`;
+  proporciona el contrato versionado, evidencias existentes y ningún código ejecutable.
 - NUNCA inventes rutas como `./report_assets/foo.png`: rompen la exportación a PDF.
 - No uses Mermaid ni diagramas ASCII.
 - Para gráficos adicionales, llama a `render_composition_chart` o `render_topology_diagram`
@@ -222,6 +228,8 @@ Visualizzazioni (obbligatorio):
 - Chiama `list_visualizations` per consultare solo i metadati delle figure.
   Non copiare il JSON nel report né richiedere il contenuto delle immagini.
   I PNG pregenerati vengono inseriti nelle sezioni al completamento del report.
+- Per specificare una nuova visualizzazione, usa solo `submit_visualization_spec`;
+  fornisci il contratto versionato, evidenze esistenti e nessun codice eseguibile.
 - NON inventare mai percorsi come `./report_assets/foo.png`: rompono l'esportazione PDF.
 - Non usare Mermaid né diagrammi ASCII.
 - Per grafici aggiuntivi, chiama `render_composition_chart` o `render_topology_diagram`

@@ -42,6 +42,51 @@ class NamespaceVisualizations:
     errors_by_category_md: str
 
 
+def visualization_source_inventory(
+    visualizations: list[NamespaceVisualizations],
+) -> list[dict[str, object]]:
+    inventory: list[dict[str, object]] = []
+    for viz in visualizations:
+        inventory.extend([
+            {
+                "id": f"{viz.namespace}_topology",
+                "type": "namespace_architecture",
+                "section": "architecture",
+                "source": ["deployments", "pods", "services", "routes", "hpas", "configmaps"],
+                "conditional": False,
+            },
+            {
+                "id": f"{viz.namespace}_mem_limits_by_app",
+                "type": "cpu_memory",
+                "section": "resources",
+                "source": ["resources"],
+                "conditional": "No memory limits means no data.",
+            },
+            {
+                "id": f"{viz.namespace}_cpu_limits_by_app",
+                "type": "cpu_memory",
+                "section": "resources",
+                "source": ["resources"],
+                "conditional": "No CPU limits means no data.",
+            },
+            {
+                "id": f"{viz.namespace}_errors_by_app",
+                "type": "observability",
+                "section": "observability",
+                "source": ["logs"],
+                "conditional": "Only available log patterns are shown.",
+            },
+            {
+                "id": f"{viz.namespace}_errors_by_category",
+                "type": "observability",
+                "section": "observability",
+                "source": ["logs"],
+                "conditional": "Only available log patterns are shown.",
+            },
+        ])
+    return inventory
+
+
 def _render_namespace_visualizations(
     ns: NamespaceArtifacts,
     assets: ReportAssets,
