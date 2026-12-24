@@ -224,6 +224,20 @@ permission, malformed-response, selected-model mismatch, and response-limit
 errors stop with an actionable provider-specific message. Manual model IDs remain
 supported; account-aware discovery is used when the provider exposes it.
 
+Each provider has its own module: `agent/llm_gemini.py`, `agent/llm_openai.py`,
+`agent/llm_anthropic.py`, and `agent/llm_xai.py`. Gemini's payload mapping, schema
+conversion, model discovery, and thought signatures remain isolated.
+`agent/llm.py` retains compatible imports and provider selection;
+`agent/llm_common.py` contains only shared transport, errors, and response helpers.
+xAI preserves its existing reuse of the OpenAI-compatible adapter, so changes to
+that adapter require both OpenAI and xAI checks. Changes to shared transport
+require regression validation for all providers.
+
+Run the isolated Gemini regression checks with
+`python3 -m pytest -q tests/test_llm_gemini.py tests/test_llm_providers.py -k gemini`.
+Run all adapter checks with
+`python3 -m pytest -q tests/test_llm_gemini.py tests/test_llm_providers.py`.
+
 ### Debugging report generation
 
 Debug logging is enabled by default in the CLI, container, and Helm chart.

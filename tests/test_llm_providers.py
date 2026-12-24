@@ -62,6 +62,46 @@ class ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(normalize_provider("grok"), "xai")
         self.assertEqual(normalize_provider("openai-compatible"), "openai")
 
+    def test_provider_modules_import_independently_and_preserve_client_routing(self) -> None:
+        for provider, class_name in [
+            ("openai", "OpenAIProvider"),
+            ("gemini", "GeminiProvider"),
+            ("anthropic", "AnthropicProvider"),
+            ("xai", "XAIProvider"),
+        ]:
+            with self.subTest(provider=provider):
+                result = subprocess.run(
+                    [sys.executable, "-c", f"""
+import importlib
+import sys
+
+module = importlib.import_module("agent.llm_{provider}")
+allowed = {{"agent.llm_common", "agent.llm_{provider}"}}
+if "{provider}" == "xai":
+    allowed.add("agent.llm_openai")
+assert "agent.llm" not in sys.modules
+assert not {{
+    name for name in sys.modules
+    if name.startswith("agent.llm_") and name not in allowed
+}}
+from agent import llm
+from agent.config import Settings
+provider_class = getattr(module, "{class_name}")
+assert getattr(llm, "{class_name}") is provider_class
+client = llm.LLMClient(Settings(
+    llm_api_key="test-key",
+    llm_base_url="https://provider.example",
+    llm_model="test-model",
+    llm_provider="{provider}",
+))
+assert type(client._provider) is provider_class
+"""],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_openai_tool_call_is_normalized(self) -> None:
         provider = OpenAIProvider(self.settings("openai"))
         payload = {
