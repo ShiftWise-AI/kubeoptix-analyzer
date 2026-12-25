@@ -76,15 +76,28 @@ class LLMClient:
         schema: dict[str, Any],
     ) -> dict[str, Any]:
         import json
+        import re
         setattr(self._provider, "_structured_schema", schema)
         response = self._provider.chat(messages, tools=None)
         content = response.choices[0].message.content
         if not isinstance(content, str):
             raise LLMError("Provider returned no structured JSON content.")
+        extracted = content.strip()
+        fenced = re.search(r"```(?:json)?\s*(.*?)\s*```", extracted, re.DOTALL | re.IGNORECASE)
+        if fenced:
+            extracted = fenced.group(1).strip()
+        else:
+            start = extracted.find("{")
+            end = extracted.rfind("}")
+            if start >= 0 and end > start:
+                extracted = extracted[start:end + 1]
         try:
-            payload = json.loads(content)
+            payload = json.loads(extracted)
         except json.JSONDecodeError as exc:
-            raise LLMError("Provider returned malformed structured JSON.") from exc
+            raise LLMError(
+                f"Provider returned malformed structured JSON: {exc.msg} "
+                f"(line {exc.lineno}, column {exc.colno})."
+            ) from exc
         if not isinstance(payload, dict):
             raise LLMError("Provider structured JSON must be an object.")
         return payload

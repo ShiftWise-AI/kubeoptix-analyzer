@@ -155,7 +155,7 @@ def enrich(bundle: AssessmentBundle, settings: Settings, locale: str) -> Enrichm
     try:
         return _validated(LLMClient(settings).chat_json(messages, SCHEMA), bundle)
     except (LLMError, httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-        logger.warning("Structured LLM enrichment unavailable: %s", type(exc).__name__)
+        logger.warning("Structured LLM enrichment unavailable: %s: %s", type(exc).__name__, exc)
         return _fallback(bundle, locale, "unavailable")
 
 
