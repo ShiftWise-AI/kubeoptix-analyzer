@@ -630,7 +630,7 @@ def analyze_certificates(ctx: AnalysisContext, builder: FindingBuilder) -> None:
             evidence=evidence,
             analysis=(
                 f"Digital certificate `{certificate.secret_name}` was classified as "
-                f"{assessment.risk.value} risk, with quantum resistance "
+                f"{assessment.risk.value} risk with quantum resistance "
                 f"{assessment.quantum_resistance.value}."
             ),
             impact=None if quantum_safe else (

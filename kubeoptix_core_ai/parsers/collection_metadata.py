@@ -295,7 +295,7 @@ def load_collection_metadata(
         )
     run_metadata = CollectionMetadata(
         domain="collection_run",
-        state=CollectionState.EXPIRED if expired else run_state,
+        state=run_state,
         collected_at=collected_at,
         collection_start=collection_start,
         collection_end=collection_end,
@@ -323,8 +323,6 @@ def load_collection_metadata(
         namespace_sources,
         namespace_expected,
     )
-    if expired:
-        namespace_state = CollectionState.EXPIRED
     namespace_limitations = []
     namespace_counts = _status_counts(namespace_sources)
     if namespace_counts:
@@ -523,9 +521,7 @@ def _configuration_metadata(
             CollectionMetadata(
                 domain="operator_evidence",
                 state=(
-                    CollectionState.EXPIRED
-                    if expired
-                    else CollectionState.CONFIGURED
+                    CollectionState.CONFIGURED
                     if operator_status == "configured"
                     else CollectionState.NOT_CONFIGURED
                 ),
@@ -557,9 +553,7 @@ def _configuration_metadata(
                 configurations[resource].add(status)
     for resource, statuses in sorted(configurations.items()):
         state = (
-            CollectionState.EXPIRED
-            if expired
-            else CollectionState.CONFIGURED
+            CollectionState.CONFIGURED
             if statuses == {"configured"}
             else CollectionState.NOT_CONFIGURED
             if statuses == {"not_configured"}
@@ -622,9 +616,6 @@ def _source_metadata(
             state = CollectionState.PARTIAL
         else:
             state = _namespace_state(namespace, [namespace], resource_sources, [])
-        if expired:
-            state = CollectionState.EXPIRED
-
         if "metric" in resource.lower() and "series" in resource.lower():
             temporal_scope = TemporalScope.SERIES
         elif (

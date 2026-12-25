@@ -2804,7 +2804,7 @@ def _executive_summary(report: AnalysisReport, locale: str, section_ids: dict[st
     counts = Counter(finding.severity for finding in report.findings)
     headers = (
         "Total", semantic_label("critical", locale), semantic_label("high", locale),
-        semantic_label("medium", locale), "🔵 Info / ML",
+        semantic_label("medium", locale), "🔵 " + translate_report("Info", locale),
     )
     row = (
         f"**{report.finding_count}**", f"**{counts[Severity.CRITICAL]}**",
@@ -4146,10 +4146,6 @@ class MarkdownReportGenerator:
         )
         ns = report.namespace
         generated = format_locale_datetime(bundle.generated_at, self._locale)
-        ml_status = semantic_label("enabled", self._locale) if report.ml_enabled else (
-            "⚪ " + translate_report("Desativado", self._locale)
-        )
-
         sources = _SourceRegistry(
             (bundle.config.workloads_base, bundle.config.worknodes_path)
         )
@@ -4236,24 +4232,22 @@ class MarkdownReportGenerator:
             "",
             _md_table(
                 (
-                    "Namespace",
-                    "Gerado em",
-                    "Versão do Core-AI",
-                    "Workloads analisados",
-                    "WorkNodes considerados",
-                    "ML local",
-                    "Completude geral",
-                    *(("Provedor / Modelo LLM",) if llm_provider_model else ()),
+                    translate_report("Namespace", self._locale),
+                    translate_report("Gerado em", self._locale),
+                    translate_report("Versão do Analyzer", self._locale),
+                    translate_report("Provedor / Modelo LLM", self._locale),
+                    translate_report("Workloads analisados", self._locale),
+                    translate_report("Nós Worker considerados", self._locale),
+                    translate_report("Completude geral", self._locale),
                 ),
                 [(
                     f"`{ns}`",
                     generated,
-                    "`kubeoptix-core-ai`",
+                    "`kubeoptix-analyzer`",
+                    llm_provider_model or translate_report("Fallback determinístico", self._locale),
                     str(report.workloads_analyzed),
                     str(report.worknodes_considered),
-                    ml_status,
                     _overall_completeness(report),
-                    *((llm_provider_model,) if llm_provider_model else ()),
                 )],
             ),
             "> **Escopo e interpretação:** este relatório usa apenas os dados coletados "
@@ -4291,8 +4285,15 @@ class MarkdownReportGenerator:
                 [
                     ("Análise determinística", "Ativa"),
                     (
-                        "Análise estatística/ML",
-                        "Ativa" if report.ml_enabled else "Desativada",
+                        translate_report("Análise assistida por LLM", self._locale),
+                        (
+                            f"{translate_report('Ativa', self._locale)} ({llm_provider_model})"
+                            if llm_status == "active" and llm_provider_model
+                            else (
+                                f"{translate_report('Fallback determinístico', self._locale)} "
+                                f"({llm_status or translate_report('indisponível', self._locale)})"
+                            )
+                        ),
                     ),
                     (
                         "Baseline comparativa",
