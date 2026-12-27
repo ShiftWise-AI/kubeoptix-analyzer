@@ -16,7 +16,7 @@ from agent.agent import run_assessment
 from agent.config import Settings
 from agent.i18n import clear_report_language, set_report_language
 from agent.llm import LLMError
-from agent.llm_enrichment import enrich
+from agent.llm_enrichment import enrich, render_correlations
 from kubeoptix_core_ai.i18n_messages import MESSAGES, SUPPORTED_LOCALES
 from kubeoptix_core_ai.report import i18n
 
@@ -69,7 +69,172 @@ def test_invalid_llm_response_falls_back_without_sending_workload_values(locale,
     assert "PROBE-READINESS-MISSING" in request
 
 
-def test_offline_pipeline_with_portable_fixture(tmp_path: Path):
+def test_llm_payload_and_output_reverse_anonymization_are_complete(
+    tmp_path: Path,
+) -> None:
+    severity_high = SimpleNamespace(value="HIGH")
+    severity_info = SimpleNamespace(value="INFO")
+    workloads = (
+        SimpleNamespace(
+            name="application-api",
+            kind="Deployment",
+            placements=(SimpleNamespace(pod_name="application-api-current"),),
+        ),
+        SimpleNamespace(
+            name="application-stateful",
+            kind="StatefulSet",
+            placements=(SimpleNamespace(pod_name="application-stateful-current"),),
+        ),
+    )
+    findings = (
+        SimpleNamespace(
+            id="RES-CERT-001",
+            category="CERT",
+            rule_id="CERT-QUANTUM-HIGH",
+            severity=severity_high,
+            workload="application-api",
+            analysis="Certificate for `Deployment/application-api` uses a weak key.",
+            evidence=(),
+        ),
+        SimpleNamespace(
+            id="RES-HPA-001",
+            category="HPA",
+            rule_id="HPA-METRICS",
+            severity=severity_high,
+            workload="application-stateful",
+            analysis="HPA reports ScalingActive=False; metrics.k8s.io is unavailable.",
+            evidence=(),
+        ),
+        SimpleNamespace(
+            id="RES-EVENT-001",
+            category="EVENT",
+            rule_id="EVENT-HPA-METRICS-API",
+            severity=severity_info,
+            workload="application-replicaset",
+            analysis="Warning event on `Pod/application-replicaset-fw2lx`.",
+            evidence=(
+                SimpleNamespace(
+                    value=(
+                        "reason=FailedMount, involved=Pod/application-replicaset-fw2lx, "
+                        "ocorrências=7"
+                    ),
+                ),
+            ),
+        ),
+    )
+    context = SimpleNamespace(
+        workloads=workloads,
+        events=(
+            SimpleNamespace(
+                involved_kind="Pod",
+                involved_name="application-replicaset-fw2lx",
+            ),
+        ),
+        pod_logs=(
+            SimpleNamespace(pod_name="application-standalone"),
+        ),
+        has_runtime_metrics=True,
+    )
+    bundle = SimpleNamespace(
+        analysis=SimpleNamespace(
+            namespace="demo",
+            workloads_analyzed=2,
+            worknodes_considered=1,
+            findings=findings,
+        ),
+        context=context,
+    )
+    captured: dict[str, str] = {}
+
+    def fake_json(messages, schema):
+        captured["system"] = messages[0]["content"]
+        captured["facts"] = messages[1]["content"]
+        return {
+            "executive_overview": (
+                "W-001 and `W-002` require review; CERT-QUANTUM-HIGH is material."
+            ),
+            "risk_correlations": [
+                {
+                    "description": (
+                        "POD-001 is historical and W-001 is canonical; "
+                        "CERT-QUANTUM-HIGH requires attention."
+                    ),
+                    "finding_ids": ["RES-CERT-001", "RES-EVENT-001"],
+                },
+                {
+                    "description": "`W-002` is associated with the same HPA condition.",
+                    "finding_ids": ["RES-HPA-001", "RES-EVENT-001"],
+                },
+                {
+                    "description": "Validate POD-001 against the supplied evidence.",
+                    "finding_ids": ["RES-CERT-001", "RES-HPA-001"],
+                },
+            ],
+            "conclusion_text": (
+                "Confirm `W-001`, W-002 and POD-001 with current runtime evidence."
+            ),
+        }
+
+    with patch("agent.llm_enrichment.LLMClient.chat_json", side_effect=fake_json):
+        enrichment = enrich(
+            bundle,
+            Settings("mock", "https://mock.invalid", "mock", llm_consent=True),
+            "en-US",
+        )
+
+    facts = json.loads(captured["facts"])
+    assert facts["severity_counts"] == {
+        "total": 3,
+        "critical": 0,
+        "high": 2,
+        "medium": 0,
+        "low": 0,
+        "info": 1,
+        "low_plus_info": 1,
+    }
+    assert facts["canonical_workload_count"] == 2
+    assert facts["standalone_or_historical_pod_count"] == 2
+    assert all(item["kind"] for item in facts["resources"])
+    assert {
+        (item["id"], item["scope"])
+        for item in facts["resources"]
+        if item["id"].startswith("POD-")
+    } == {
+        ("POD-001", "standalone_or_historical_pod"),
+        ("POD-002", "standalone_or_historical_pod"),
+    }
+    assert all(item["kind"] for item in facts["findings"])
+    assert all(
+        item["signal"] and item["rule_summary"]
+        for item in facts["findings"]
+    )
+    assert "Use only the precomputed severity_counts values" in captured["system"]
+    assert "Never write internal UPPER_SNAKE_CASE" in captured["system"]
+
+    with patch("agent.llm_enrichment.save_drawing") as save_drawing:
+        correlations_md = render_correlations(enrichment, "en-US", tmp_path)
+    rendered_svg = save_drawing.call_args.args[0].as_svg()
+    report_md = "\n".join((
+        enrichment.executive_overview or "",
+        correlations_md,
+        enrichment.conclusion_text or "",
+    ))
+    assert re.search(r"\b(?:W|POD)-\d{3}\b", report_md) is None
+    assert re.search(r"\b(?:W|POD)-\d{3}\b", rendered_svg) is None
+    assert "``Deployment/application-api``" not in report_md
+    assert "``StatefulSet/application-stateful``" not in report_md
+    assert "``Pod/application-replicaset-fw2lx``" not in report_md
+    assert "CERT-QUANTUM-HIGH" not in report_md
+    assert "`Deployment/application-api`" in report_md
+    assert "`StatefulSet/application-stateful`" in report_md
+    assert "`Pod/application-replicaset-fw2lx`" in report_md
+
+
+@pytest.mark.parametrize("report_language", ["pt-br", "en-us", "es", "it"])
+def test_offline_pipeline_with_portable_fixture(
+    tmp_path: Path,
+    report_language: str,
+) -> None:
     root = tmp_path / "assessment"
     namespace = root / "demo"
     deployments = namespace / "resources" / "deployments.apps"
@@ -89,7 +254,7 @@ def test_offline_pipeline_with_portable_fixture(tmp_path: Path):
         "  allocatable: {cpu: '4', memory: 8Gi}\n",
         encoding="utf-8",
     )
-    set_report_language("pt-br")
+    set_report_language(report_language)
     try:
         with patch("agent.llm_enrichment.LLMClient") as llm:
             path = run_assessment(
@@ -100,10 +265,32 @@ def test_offline_pipeline_with_portable_fixture(tmp_path: Path):
         assert "`web`" in report
         assert "RES-PROBE-001" in report
         assert len(re.findall(r"(?m)^## \d+\. ", report)) == 17
+        assert re.search(r"<\/?[A-Za-z][^>]*>", report) is None
+        assert all(
+            line.count("|") - 1 <= 7
+            for line in report.splitlines()
+            if line.startswith("|") and line.endswith("|")
+        )
+        appendix_path = path.with_name("demo_appendix.md")
+        appendix = appendix_path.read_text(encoding="utf-8")
+        assert re.search(r"<\/?[A-Za-z][^>]*>", appendix) is None
+        assert all(
+            line.count("|") - 1 <= 7
+            for line in appendix.splitlines()
+            if line.startswith("|") and line.endswith("|")
+        )
+        report_without_images = re.sub(
+            r"(?m)^\[fig-[^]]+\]: data:image/png;base64,[A-Za-z0-9+/=]+\s*$",
+            "",
+            report,
+        )
+        assert "/ML" not in report_without_images
+        assert "ML-*" not in report_without_images
+        assert "LLM" in report_without_images
         references = re.findall(r"!\[[^\]]*\]\[(fig-[^]]+)\]", report)
         definitions = re.findall(r"(?m)^\[(fig-[^]]+)\]: data:image/png;base64,iVBOR", report)
         assert references and Counter(references) == Counter(definitions)
-        assert path.with_name("demo_appendix.md").is_file()
+        assert appendix_path.is_file()
     finally:
         clear_report_language()
 
@@ -272,6 +459,15 @@ def test_offline_assessment_uses_real_core_and_embeds_all_figures(
         if mode == "failed":
             raise LLMError("simulated failure")
         ids = [item["id"] for item in facts["findings"]]
+        assert facts["severity_counts"]["total"] == len(facts["findings"])
+        assert sum(
+            facts["severity_counts"][severity]
+            for severity in ("critical", "high", "medium", "low", "info")
+        ) == facts["severity_counts"]["total"]
+        assert all(
+            item["signal"] and item["rule_summary"]
+            for item in facts["findings"]
+        )
         assert facts["workloads"] == 8
         assert facts["worker_nodes"] == 1
         assert "data:image" not in messages[1]["content"]

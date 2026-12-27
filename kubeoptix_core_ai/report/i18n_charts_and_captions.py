@@ -45,7 +45,7 @@ CHARTS_AND_CAPTIONS: dict[str, ChartsAndCaptions] = {'pt-BR': {'common': {'capti
                             'quota_leg_warn': 'Atenção (60%–79%)',
                             'quota_leg_crit': 'Crítico (>= 80%)',
                             'quota_leg_threshold': 'Limiar de alerta (80%)'},
-           'section14': {'s14_title': 'Findings priorizados',
+           'section14': {'s14_title': 'Análise assistida por LLM e findings priorizados',
                          'sub_ml_title': '14.1 Visão estatística e Machine Learning local',
                          'sub_ml_intro': 'Os sinais abaixo combinam agrupamento não supervisionado e '
                                          'comparação estatística contra percentis da frota para apoiar '
@@ -72,7 +72,7 @@ CHARTS_AND_CAPTIONS: dict[str, ChartsAndCaptions] = {'pt-BR': {'common': {'capti
                                                'caption': 'As barras horizontais empilham o volume de '
                                                           'achados por domínio técnico, diferenciando '
                                                           'severidade Crítica (vermelho), Alta (laranja), '
-                                                          'Média (âmbar) e Informativa/ML (azul/cinza). '
+                                                          'Média (âmbar) e Informativa (azul/cinza). '
                                                           'Categorias no topo concentram o maior esforço de '
                                                           'remediação do namespace.'},
                        'fig_workload_scorecard': {'alt': 'Matriz de maturidade operacional dos workloads',
@@ -186,7 +186,7 @@ CHARTS_AND_CAPTIONS: dict[str, ChartsAndCaptions] = {'pt-BR': {'common': {'capti
                             'quota_leg_warn': 'Warning (60%–79%)',
                             'quota_leg_crit': 'Critical (>= 80%)',
                             'quota_leg_threshold': 'Alert threshold (80%)'},
-           'section14': {'s14_title': 'Statistical Insights and Prioritized Findings',
+           'section14': {'s14_title': 'LLM-Assisted Analysis and Prioritized Findings',
                          'sub_ml_title': '14.1 Statistical Overview and Local Machine Learning',
                          'sub_ml_intro': 'The signals below combine unsupervised clustering and statistical '
                                          'comparison against fleet percentiles to support right-sizing and '
@@ -212,7 +212,7 @@ CHARTS_AND_CAPTIONS: dict[str, ChartsAndCaptions] = {'pt-BR': {'common': {'capti
                                                'caption': 'Horizontal bars stack finding counts across '
                                                           'technical domains, distinguishing Critical (red), '
                                                           'High (orange), Medium (amber), and '
-                                                          'Informational/ML (blue/gray) severities. '
+                                                          'Informational (blue/gray) severities. '
                                                           'Top-ranked categories concentrate the highest '
                                                           'remediation effort in the namespace.'},
                        'fig_workload_scorecard': {'alt': 'Workload operational maturity matrix',
@@ -323,7 +323,7 @@ CHARTS_AND_CAPTIONS: dict[str, ChartsAndCaptions] = {'pt-BR': {'common': {'capti
                             'quota_leg_warn': 'Atención (60%–79%)',
                             'quota_leg_crit': 'Crítico (>= 80%)',
                             'quota_leg_threshold': 'Umbral de alerta (80%)'},
-           'section14': {'s14_title': 'Insights estadísticos y hallazgos priorizados',
+           'section14': {'s14_title': 'Análisis asistido por LLM y hallazgos priorizados',
                          'sub_ml_title': '14.1 Visión estadística y Machine Learning local',
                          'sub_ml_intro': 'Las señales siguientes combinan agrupamiento no supervisado y '
                                          'comparación estadística frente a percentiles de la flota para '
@@ -350,7 +350,7 @@ CHARTS_AND_CAPTIONS: dict[str, ChartsAndCaptions] = {'pt-BR': {'common': {'capti
                                                'caption': 'Las barras horizontales apilan el volumen de '
                                                           'hallazgos por dominio técnico, diferenciando '
                                                           'severidad Crítica (rojo), Alta (naranja), Media '
-                                                          '(ámbar) e Informativa/ML (azul/gris). Las '
+                                                          '(ámbar) e Informativa (azul/gris). Las '
                                                           'categorías superiores concentran la mayor '
                                                           'prioridad de remediación en el namespace.'},
                        'fig_workload_scorecard': {'alt': 'Matriz de madurez operativa de los workloads',
@@ -470,7 +470,7 @@ CHARTS_AND_CAPTIONS: dict[str, ChartsAndCaptions] = {'pt-BR': {'common': {'capti
                             'quota_leg_warn': 'Attenzione (60%–79%)',
                             'quota_leg_crit': 'Critico (>= 80%)',
                             'quota_leg_threshold': 'Soglia di allerta (80%)'},
-           'section14': {'s14_title': 'Insight statistici e rilievi prioritizzati',
+           'section14': {'s14_title': 'Analisi assistita da LLM e rilievi prioritizzati',
                          'sub_ml_title': '14.1 Panoramica statistica e Machine Learning locale',
                          'sub_ml_intro': 'I segnali seguenti combinano clustering non supervisionato e '
                                          'confronto statistico rispetto ai percentili della flotta per '
@@ -497,7 +497,7 @@ CHARTS_AND_CAPTIONS: dict[str, ChartsAndCaptions] = {'pt-BR': {'common': {'capti
                                                'caption': 'Le barre orizzontali impilano il numero di '
                                                           'rilievi per dominio tecnico, distinguendo '
                                                           'severità Critica (rosso), Alta (arancione), Media '
-                                                          '(ambra) e Informativa/ML (blu/grigio). Le '
+                                                          '(ambra) e Informativa (blu/grigio). Le '
                                                           'categorie in alto concentrano la priorità '
                                                           'maggiore di mitigazione nel namespace.'},
                        'fig_workload_scorecard': {'alt': 'Matrice di maturità operativa dei workload',
