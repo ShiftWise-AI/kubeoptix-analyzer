@@ -23,6 +23,7 @@ from lucide.icons.triangle_alert import TriangleAlert
 from PIL import ImageFont
 from tagflow import document
 
+from kubeoptix_core_ai.i18n_messages import message
 from kubeoptix_core_ai.models.finding import Severity
 from kubeoptix_core_ai.models.security import (
     LabelSelectorSpec,
@@ -156,7 +157,7 @@ def render_findings_pareto_png(
     max_total = max(totals, default=1) or 1
     top, row_h, bar_h = 104, 38, 26
     height = top + len(rows) * row_h + 56
-    drawing = _canvas("Distribuição de findings por categoria e severidade", height, locale)
+    drawing = _canvas(_t("Distribuição de findings por categoria e severidade", locale), height, locale)
     legend_x, legend_y = 900, 78
     for index, severity in enumerate(Severity):
         x = legend_x + index * 86
@@ -243,9 +244,13 @@ def render_workload_scorecard_png(
     statuses = [
         _workload_maturity_statuses(workload, findings, bundle)
         for workload in workloads
-    ] if workloads else [("Ausente",) * 6]
+    ] if workloads else [("N/A",) * 6]
     scores = [_maturity_score(row) for row in statuses]
-    average = round(sum(scores) / len(scores)) if scores else 0
+    applicable_scores = [score for score in scores if score is not None]
+    average = (
+        f"{round(sum(applicable_scores) / len(applicable_scores))}%"
+        if applicable_scores else "N/A"
+    )
 
     table_x, table_y = 36, 146
     table_w = 1328
@@ -255,7 +260,7 @@ def render_workload_scorecard_png(
     height = table_y + table_h + 106
 
     drawing = _canvas("Matriz de maturidade dos workloads", height, locale)
-    subtitle = "Análise de conformidade e boas práticas de Kubernetes"
+    subtitle = _t("Análise de conformidade e boas práticas de Kubernetes", locale)
     subtitle_y = 66
     drawing.append(drawsvg.Text(
         ellipsize(_t(subtitle, locale), 118), 15, OUTER_PADDING, subtitle_y,
@@ -263,9 +268,9 @@ def render_workload_scorecard_png(
     ))
 
     badges = (
-        (f"{len(names)} {_t('Workloads', locale)}", 104),
+        (f"{len(workloads)} {_t('Workloads', locale)}", 104),
         ("6 " + _t("Critérios", locale), 104),
-        (f"{_t('Média Global', locale)}: {average}%", 154),
+        (f"{_t('Média Global', locale)}: {average}", 154),
     )
     badge_right = WIDTH - 36
     for label, badge_w in reversed(badges):
@@ -325,11 +330,17 @@ def render_workload_scorecard_png(
             table_x + 24, y + row_h / 2 - 8, 16, 16, rx=4,
             fill="#FFFFFF", stroke="#94A3B8", stroke_width=1,
         ))
+        batch = bool(workloads) and workloads[row].kind in {"Job", "CronJob"}
         drawing.append(drawsvg.Text(
             ellipsize(name, 28), 14, table_x + 58,
-            centered_text_y(y, row_h, 14),
+            centered_text_y(y, row_h, 14) - (9 if batch else 0),
             fill="#0F172A", font_family="DejaVu Sans Mono",
         ))
+        if batch:
+            drawing.append(drawsvg.Text(
+                message("batch_ha_na", locale), 11, table_x + 58, y + row_h / 2 + 16,
+                fill=_MATURITY_COLORS["N/A"][1], font_family="DejaVu Sans",
+            ))
 
         row_statuses = statuses[row]
         for column, status in enumerate(row_statuses):
@@ -350,17 +361,19 @@ def render_workload_scorecard_png(
         score = scores[row]
         score_x = table_x + workload_w + criteria_w * 6
         drawing.append(drawsvg.Text(
-            f"{score}%", 16, score_x + 28,
-            y + row_h / 2 - 3, fill="#0F172A",
+            "N/A" if score is None else f"{score}%", 16, score_x + 28,
+            y + row_h / 2 - 3, fill=_MATURITY_COLORS["N/A"][1] if score is None else "#0F172A",
             font_family="DejaVu Sans", font_weight="bold", text_anchor="start",
         ))
+        if score is None:
+            continue
         points = sum(
             1.0 if status == "OK" else 0.5 if status == "Parcial" else 0.0
             for status in row_statuses
         )
-        completed_count = sum(status == "N/A" for status in row_statuses)
+        applicable_count = sum(status != "N/A" for status in row_statuses)
         points_text = str(int(points)) if points.is_integer() else f"{points:.1f}"
-        fraction_text = f"{points_text}/{6}" if completed_count == 0 else f"0/{6}"
+        fraction_text = f"{points_text}/{applicable_count}"
         drawing.append(drawsvg.Text(
             fraction_text, 12, score_x + score_w - 16,
             y + row_h / 2 - 3, fill="#64748B",
@@ -379,9 +392,9 @@ def render_workload_scorecard_png(
 
     legend_y = table_y + table_h + 54
     legend_items = (
-        ("OK", "Conforme"),
-        ("Parcial", "Atenção"),
-        ("Ausente", "Crítico"),
+        ("OK", _t("Conforme", locale)),
+        ("Parcial", _t("Atenção", locale)),
+        ("Ausente", _t("Crítico", locale)),
         ("N/A", "N/A"),
     )
     legend_x = table_x + 24
@@ -391,7 +404,7 @@ def render_workload_scorecard_png(
             legend_x, legend_y - 18, 86, 24, rx=12, fill=fill,
         ))
         drawing.append(drawsvg.Text(
-            status, 12, legend_x + 43, legend_y - 2,
+            _t(status, locale), 12, legend_x + 43, legend_y - 2,
             fill=text_fill, font_family="DejaVu Sans", font_weight="bold",
             text_anchor="middle",
         ))
@@ -1015,10 +1028,10 @@ def render_network_exposure_png(
     footer_h = 70
     height = footer_y + footer_h + 20
     drawing = _canvas(
-        "Superfície de exposição e isolamento de rede",
+        _t("Superfície de exposição e isolamento de rede", locale),
         height,
         locale,
-        "Análise de Exposição Externa, Roteamento Interno e Network Policies por Workload",
+        _t("Análise de Exposição Externa, Roteamento Interno e Network Policies por Workload", locale),
     )
 
     namespace_bottom = cards_y + (max(len(workloads), 1) - 1) * row_pitch + workload_h + 16
@@ -1480,7 +1493,7 @@ def render_event_chain_png(
 
         if reason:
             subsystem, severity, api_tag = _event_subsystem(reason, cause)
-            impact_text = impacts[0] if impacts else "Recurso/indisponivel"
+            impact_text = impacts[0] if impacts else _t("Recurso/indisponivel", locale)
             kind, _, resource_name = impact_text.partition("/")
         else:
             subsystem = _t("Nenhum Warning agregado", locale)
@@ -1526,7 +1539,7 @@ def render_event_chain_png(
             ellipsize(subsystem, 34), 16, x + 18, y + 68,
             fill=_THEME["text_primary"], font_family="DejaVu Sans", font_weight="bold",
         ))
-        cause_lines = wrap_text_lines(cause, 43, max_lines=3) if reason else [
+        cause_lines = wrap_text_lines(_t(cause, locale), 43, max_lines=3) if reason else [
             _t("Nenhum Warning agregado", locale),
         ]
         for index, line in enumerate(cause_lines):
@@ -1740,7 +1753,10 @@ def render_ml_insights_png(
         if finding.category == "MLANOM" and finding.workload
     }
 
-    subtitle = "Grupos K-Means e sinais estatísticos; hipóteses para investigação, não defeitos confirmados."
+    subtitle = _t(
+        "Grupos K-Means e sinais estatísticos; hipóteses para investigação, não defeitos confirmados.",
+        locale,
+    )
     subtitle_lines = wrap_text_lines(_t(subtitle, locale), 118, max_lines=2)
     upper_top = 104 + 20 * (len(subtitle_lines) - 1)
     upper_x, panel_w, panel_pad = 40, 1320, 20
@@ -1802,7 +1818,7 @@ def render_ml_insights_png(
     fleet_top = upper_top + upper_height + 18
     fleet_height = 86 + 145 * len(fleet_markers) + 20 if fleet_markers else 0
     height = (fleet_top + fleet_height if fleet_markers else upper_top + upper_height) + 44
-    drawing = _canvas("Insights estatísticos e ML", height, locale, subtitle)
+    drawing = _canvas(_t("Insights estatísticos e ML", locale), height, locale, subtitle)
 
     drawing.append(drawsvg.Rectangle(
         upper_x, upper_top, panel_w, upper_height, rx=10,

@@ -6,6 +6,7 @@ import re
 import socket
 from collections import Counter
 from pathlib import Path
+from string import Formatter
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -16,6 +17,8 @@ from agent.config import Settings
 from agent.i18n import clear_report_language, set_report_language
 from agent.llm import LLMError
 from agent.llm_enrichment import enrich
+from kubeoptix_core_ai.i18n_messages import MESSAGES, SUPPORTED_LOCALES
+from kubeoptix_core_ai.report import i18n
 
 
 @pytest.fixture
@@ -103,6 +106,157 @@ def test_offline_pipeline_with_portable_fixture(tmp_path: Path):
         assert path.with_name("demo_appendix.md").is_file()
     finally:
         clear_report_language()
+
+
+@pytest.mark.parametrize("report_language", ["pt-br", "en-us"])
+def test_issue_94_sync_preserves_analyzer_boundaries(
+    assessment: Path,
+    tmp_path: Path,
+    report_language: str,
+) -> None:
+    set_report_language(report_language)
+
+    def fake_json(messages, schema):
+        facts = json.loads(messages[1]["content"])
+        ids = [item["id"] for item in facts["findings"]]
+        description = (
+            "A relação causal requer validação."
+            if report_language == "pt-br"
+            else "The causal relationship requires validation."
+        )
+        return {
+            "executive_overview": (
+                "Resumo determinístico enriquecido."
+                if report_language == "pt-br"
+                else "Enriched deterministic summary."
+            ),
+            "risk_correlations": [
+                {"description": description, "finding_ids": ids[index:index + 2]}
+                for index in range(3)
+            ],
+            "conclusion_text": (
+                "Valide os achados e as limitações."
+                if report_language == "pt-br"
+                else "Validate findings and limitations."
+            ),
+        }
+
+    try:
+        with (
+            patch("agent.llm_enrichment.LLMClient.chat_json", side_effect=fake_json),
+            patch.object(socket.socket, "connect", side_effect=AssertionError("network disabled")),
+        ):
+            result = run_assessment(
+                assessment,
+                Settings(
+                    "mock",
+                    "https://mock.invalid",
+                    "mock",
+                    llm_consent=True,
+                ),
+                tmp_path / "issue-94.md",
+            )
+        report = result.read_text(encoding="utf-8")
+        appendix = result.with_name("issue-94_appendix.md").read_text(encoding="utf-8")
+    finally:
+        clear_report_language()
+
+    assert re.search(
+        r"\| (Parsing errors|Erros de parsing) \| 0 \|",
+        report,
+    )
+    assert "CPU unavailable: replicas unavailable" not in report
+    assert "apps/unlabeled workloads/" not in appendix
+    assert "apps/workloads sem label/" not in appendix
+    assert re.search(r"apps/__no_app__/.*\.yaml", appendix)
+
+    lines = report.splitlines()
+    header_index = next(
+        index for index, line in enumerate(lines) if line.startswith("| Namespace")
+    )
+    header = lines[header_index]
+    header_values = lines[header_index + 2]
+    assert header.count("|") == 8
+    assert "`kubeoptix-analyzer`" in header_values
+    assert "openai/mock" in header_values
+    assert "Local ML" not in report
+    assert "ML local" not in header
+    assert "Core-AI" not in header
+    assert "### 14.1 " in report
+    assert "[fig-llm-risk-correlation]" in report
+
+    composition = next(
+        line
+        for line in report.splitlines()
+        if "`application-api`" in line
+        and "`application-worker`" in line
+        and "`application-guaranteed`" in line
+    )
+    assert (
+        "`applications-lab-2-application` "
+        "(2 workloads: `application-api`, `application-worker`)"
+    ) in composition
+    for name in ("application-guaranteed", "application-job", "application-stateful"):
+        assert f"`applications-lab-2-{name}` (1 workload: `{name}`)" in composition
+    assert "| `RES-WORKLOAD-" not in report
+
+    secret_row = next(
+        line
+        for line in report.splitlines()
+        if line.startswith("| `RES-SECRET-001") or "`RES-SECRET-001`," in line
+    )
+    assert "Secret/" in secret_row
+    source_ids = re.findall(r"`S-\d+`", secret_row)
+    assert source_ids
+    assert all(source_id in appendix for source_id in source_ids)
+
+    if report_language == "en-us":
+        for marker in (
+            "Grupos com um único workload",
+            "PVC referenciado",
+            "possui 2 pods",
+            "dependência interna",
+            "Adicionar ",
+            "Nós Worker considerados",
+        ):
+            assert marker not in report
+            assert marker not in appendix
+
+
+def test_shared_message_catalog_has_four_complete_locales() -> None:
+    formatter = Formatter()
+    expected = {"pt-BR", "en-US", "es-ES", "it-IT"}
+    for key, texts in MESSAGES.items():
+        translations = dict(zip(SUPPORTED_LOCALES, texts, strict=True))
+        assert set(translations) == expected
+        placeholders = [
+            {name for _, name, _, _ in formatter.parse(text) if name is not None}
+            for text in translations.values()
+        ]
+        assert all(texts)
+        assert all(fields == placeholders[0] for fields in placeholders), key
+
+
+def test_core_report_catalogs_have_four_locale_parity() -> None:
+    catalog = i18n.CHARTS_AND_CAPTIONS
+    assert set(catalog) == set(SUPPORTED_LOCALES)
+    locale_shapes = {
+        locale: {
+            section: set(messages) if isinstance(messages, dict) else None
+            for section, messages in localized.items()
+        }
+        for locale, localized in catalog.items()
+    }
+    assert all(shape == locale_shapes["pt-BR"] for shape in locale_shapes.values())
+    for source, translations in i18n.REPORT_MESSAGES.items():
+        assert isinstance(source, str) and source
+        assert isinstance(translations, tuple)
+        assert len(translations) == 3
+        assert all(isinstance(target, str) and target for target in translations)
+    for source, translations in i18n.REPORT_PATTERNS:
+        assert isinstance(source, str) and source
+        assert len(translations) == 3
+        assert all(isinstance(target, str) and target for target in translations)
 
 
 @pytest.mark.parametrize("mode", ["active", "disabled", "failed"])
