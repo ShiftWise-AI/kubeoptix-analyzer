@@ -4063,8 +4063,7 @@ _INTRO_ACRONYM_MEANINGS: dict[str, tuple[str, str, str, str]] = {
     "HNDL": ("Harvest Now, Decrypt Later", "Capturar ahora, descifrar después", "Acquisire ora, decifrare dopo", "Coletar Agora, Decifrar Depois"),
     "HPA": ("Horizontal Pod Autoscaler", "Horizontal Pod Autoscaler", "Horizontal Pod Autoscaler", "Horizontal Pod Autoscaler"),
     "K8s": ("Kubernetes", "Kubernetes", "Kubernetes", "Kubernetes"),
-    "ML": ("Machine Learning", "Aprendizaje automático", "Apprendimento automatico", "Aprendizado de máquina"),
-    "ML-*": ("Prefix for statistical/ML finding IDs", "Prefijo de los ID de hallazgos estadísticos/ML", "Prefisso degli ID dei risultati statistici/ML", "Prefixo dos IDs de findings estatísticos/ML"),
+    "LLM": ("Large Language Model", "Modelo de lenguaje grande", "Modello linguistico di grandi dimensioni", "Modelo de linguagem de grande porte"),
     "OLM": ("Operator Lifecycle Manager", "Operator Lifecycle Manager", "Operator Lifecycle Manager", "Operator Lifecycle Manager"),
     "PDB": ("PodDisruptionBudget", "PodDisruptionBudget", "PodDisruptionBudget", "PodDisruptionBudget"),
     "PKI": ("Public Key Infrastructure", "Infraestructura de clave pública", "Infrastruttura a chiave pubblica", "Infraestrutura de Chave Pública"),
@@ -4084,7 +4083,7 @@ def _report_introduction(source_content: str, locale: str) -> str:
     parts = [
         f"### {report_intro_message('Como ler este relatório', locale)}",
         "",
-        f"- {report_intro_message('Use a navegação do relatório para percorrer as seções numeradas. A tabela do cabeçalho resume namespace, geração, scope, capacidade e ML; os apêndices preservam evidências granulares e fontes.', locale)}",
+        f"- {report_intro_message('Use a navegação do relatório para percorrer as seções numeradas. A tabela do cabeçalho resume namespace, geração, scope, capacidade e análise assistida por LLM; os apêndices preservam evidências granulares e fontes.', locale)}",
         f"- {report_intro_message('Evidências observadas vêm diretamente dos artefatos coletados. Evidências derivadas são calculadas a partir desses dados. Inferências são interpretações condicionais e hipóteses; itens ausentes ou não coletados não devem ser tratados como confirmação de ausência de risco.', locale)}",
         f"- {report_intro_message('Cada finding indica uma severidade (impacto esperado) e um nível de confiança (qualidade do suporte evidencial). Limitações, estado da coleta e janela temporal devem ser considerados antes da interpretação.', locale)}",
         f"- {report_intro_message('As recomendações são pontos de partida técnicos, não ordens automáticas. Confirme o achado, valide as evidências no ambiente responsável e avalie impacto, dependências e reversibilidade antes de decidir ou aplicar uma ação.', locale)}",
