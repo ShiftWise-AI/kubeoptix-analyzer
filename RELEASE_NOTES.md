@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added deterministic document manifests and idempotent configurations API
+  publication for complete Analyzer report, appendix, and asset bundles (#97).
 - Added the Core AI deterministic assessment engine, including RES findings,
   localized 17-section Markdown reports, evidence appendices, and embedded
   drawsvg/resvg visualizations (#89).

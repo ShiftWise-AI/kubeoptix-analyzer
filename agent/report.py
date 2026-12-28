@@ -16,6 +16,7 @@ from agent.analysis.resources import analyze_resources
 from agent.analysis.topology import analyze_topology
 from agent.analysis.worknodes import discover_worknodes
 from agent.analysis.yaml_util import format_cpu_m, format_mem_mi
+from agent.document_package import build_document_package, write_document_manifest
 from agent.i18n import t
 from agent.report_sections import (
     CONTRACT_SECTION_KEYS,
@@ -400,6 +401,7 @@ class ReportBuilder:
         out.parent.mkdir(parents=True, exist_ok=True)
         appendix.write_text(appendix_content, encoding="utf-8")
         out.write_text(content, encoding="utf-8")
+        write_document_manifest(build_document_package(out))
         return out
 
     def write(
