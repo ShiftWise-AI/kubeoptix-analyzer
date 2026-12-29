@@ -8,6 +8,7 @@ from pathlib import Path
 
 from agent.analysis.discovery import discover_namespaces
 from agent.config import Settings
+from agent.document_package import build_document_package, write_document_manifest
 from agent.i18n import get_report_language
 from agent.llm_enrichment import enrich, render_correlations
 from agent.local_analyze import resolve_report_path
@@ -121,5 +122,6 @@ def run_assessment(
         )
         dest.write_text(main, encoding="utf-8")
         appendix_path.write_text(appendix, encoding="utf-8")
+        write_document_manifest(build_document_package(dest))
         paths.append(dest)
     return paths[0]

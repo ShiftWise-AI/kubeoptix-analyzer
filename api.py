@@ -21,6 +21,14 @@ from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
+from agent.document_package import (
+    DocumentPackageError,
+    DocumentPublication,
+    build_document_package,
+    load_document_package,
+    publish_document_package,
+    write_document_manifest,
+)
 from agent.system_settings import SettingsLoadError, load_runtime_settings
 from agent.logging_config import configure_logging
 from agent.analysis.discovery import is_namespace_directory_name
@@ -126,6 +134,57 @@ def _resolve_assessment_dir() -> Path:
 
 def _resolve_reports_dir() -> Path:
     return DEFAULT_REPORTS_DIR.resolve()
+
+
+def _configurations_base_url() -> str:
+    return (
+        os.getenv("KUBEOPTIX_CONFIGURATIONS_URL", "").strip()
+        or os.getenv("SYSTEM_SETTINGS_URL", "").strip()
+    )
+
+
+def _resolve_publications(
+    request_payload: dict,
+    namespace_names: list[str],
+) -> dict[str, DocumentPublication]:
+    publication_value = request_payload.get("publication")
+    publications_value = request_payload.get("publications")
+    if publication_value is not None and publications_value is not None:
+        raise ValueError("Use either 'publication' or 'publications', not both.")
+
+    raw = publications_value if publications_value is not None else publication_value
+    if raw is None:
+        return {}
+    entries = raw if isinstance(raw, list) else [raw]
+    if not entries:
+        raise ValueError("Publication configuration cannot be empty.")
+
+    resolved: dict[str, DocumentPublication] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("Publication configuration must be a JSON object.")
+        namespace = entry.get("namespace")
+        if namespace is None and len(namespace_names) == 1:
+            namespace = namespace_names[0]
+        if not isinstance(namespace, str) or namespace not in namespace_names:
+            raise ValueError(
+                "Publication namespace must match one selected namespace."
+            )
+        if namespace in resolved:
+            raise ValueError(
+                f"Duplicate publication configuration for namespace: {namespace}"
+            )
+        try:
+            resolved[namespace] = DocumentPublication.from_payload(entry)
+        except DocumentPackageError as exc:
+            raise ValueError(str(exc)) from exc
+
+    missing = [name for name in namespace_names if name not in resolved]
+    if missing:
+        raise ValueError(
+            f"Publication configuration missing for: {', '.join(missing)}"
+        )
+    return resolved
 
 
 def _clear_reports_dir(reports_dir: Path) -> list[str]:
@@ -482,6 +541,11 @@ def missing_markdown_reports(
         report_path = reports_dir / f"llm-{name}.md"
         appendix_path = reports_dir / f"llm-{name}_appendix.md"
         assets_dir = reports_dir / f"llm-{name}_assets"
+        manifest_path = reports_dir / f"llm-{name}.manifest.json"
+        has_llm_artifacts = any(
+            path.exists() or path.is_symlink()
+            for path in (report_path, appendix_path, assets_dir, manifest_path)
+        )
         llm_incomplete = (
             not report_path.is_file()
             or report_path.stat().st_size == 0
@@ -489,25 +553,34 @@ def missing_markdown_reports(
             or appendix_path.stat().st_size == 0
             or not assets_dir.is_dir()
             or assets_dir.is_symlink()
+            or not manifest_path.is_file()
+            or manifest_path.is_symlink()
         )
         if llm_incomplete:
-            legacy_path = reports_dir / f"{name}.md"
-            legacy_complete = (
-                legacy_path.is_file()
-                and legacy_path.stat().st_size > 0
-                and (
-                    run_started_at is None
-                    or legacy_path.stat().st_mtime > run_started_at
+            if not has_llm_artifacts:
+                legacy_path = reports_dir / f"{name}.md"
+                legacy_complete = (
+                    legacy_path.is_file()
+                    and legacy_path.stat().st_size > 0
+                    and (
+                        run_started_at is None
+                        or legacy_path.stat().st_mtime > run_started_at
+                    )
                 )
-            )
-            if legacy_complete:
-                continue
+                if legacy_complete:
+                    continue
             missing.append(name)
             continue
         if run_started_at is not None and (
             report_path.stat().st_mtime <= run_started_at
             or appendix_path.stat().st_mtime <= run_started_at
+            or manifest_path.stat().st_mtime <= run_started_at
         ):
+            missing.append(name)
+            continue
+        try:
+            load_document_package(report_path)
+        except (DocumentPackageError, OSError):
             missing.append(name)
     return missing
 
@@ -599,9 +672,11 @@ def _publish_llm_bundle(reports_dir: Path, namespace: str, staging_dir: Path) ->
     report_name = f"llm-{namespace}.md"
     appendix_name = f"llm-{namespace}_appendix.md"
     assets_name = f"llm-{namespace}_assets"
+    manifest_name = f"llm-{namespace}.manifest.json"
     staged_report = staging_dir / report_name
     staged_appendix = staging_dir / appendix_name
     staged_assets = staging_dir / assets_name
+    staged_manifest = staging_dir / manifest_name
 
     if (
         not staged_report.is_file()
@@ -610,8 +685,11 @@ def _publish_llm_bundle(reports_dir: Path, namespace: str, staging_dir: Path) ->
         or staged_appendix.stat().st_size == 0
         or not staged_assets.is_dir()
         or staged_assets.is_symlink()
+        or not staged_manifest.is_file()
+        or staged_manifest.is_symlink()
     ):
         raise RuntimeError(f"Incomplete LLM report bundle for namespace: {namespace}")
+    load_document_package(staged_report)
 
     reports_dir.mkdir(parents=True, exist_ok=True)
     backup_dir = reports_dir / f".{namespace}.bundle-backup-{uuid.uuid4().hex}"
@@ -621,6 +699,7 @@ def _publish_llm_bundle(reports_dir: Path, namespace: str, staging_dir: Path) ->
         (staged_report, reports_dir / report_name),
         (staged_appendix, reports_dir / appendix_name),
         (staged_assets, reports_dir / assets_name),
+        (staged_manifest, reports_dir / manifest_name),
     )
     moved_old: list[tuple[Path, Path]] = []
     published: list[tuple[Path, Path]] = []
@@ -668,12 +747,26 @@ def _llm_report_bundles(reports_dir: Path) -> list[dict[str, str]]:
             continue
         appendix = reports_dir / f"llm-{namespace}_appendix.md"
         assets = reports_dir / f"llm-{namespace}_assets"
-        if appendix.is_file() and not appendix.is_symlink() and assets.is_dir() and not assets.is_symlink():
+        manifest = reports_dir / f"llm-{namespace}.manifest.json"
+        if (
+            appendix.is_file()
+            and not appendix.is_symlink()
+            and assets.is_dir()
+            and not assets.is_symlink()
+            and manifest.is_file()
+            and not manifest.is_symlink()
+        ):
+            try:
+                load_document_package(report_path)
+            except (DocumentPackageError, OSError):
+                logger.warning("Ignoring invalid LLM report bundle namespace=%s", namespace)
+                continue
             bundles.append({
                 "namespace": namespace,
                 "report": report_path.name,
                 "appendix": appendix.name,
                 "assets_dir": assets.name,
+                "manifest": manifest.name,
             })
     return bundles
 
@@ -683,24 +776,15 @@ def _build_llm_reports_zip(reports_dir: Path) -> BytesIO:
     archive = BytesIO()
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
         for bundle in _llm_report_bundles(reports_dir):
-            namespace = bundle["namespace"]
-            for name in (bundle["report"], bundle["appendix"]):
-                path = reports_dir / name
-                resolved = path.resolve()
-                if resolved.parent != reports_dir:
-                    continue
-                output.write(resolved, arcname=name)
-
-            assets_dir = reports_dir / bundle["assets_dir"]
-            for asset in sorted(assets_dir.iterdir()):
-                if (
-                    asset.is_file()
-                    and not asset.is_symlink()
-                    and asset.suffix.lower() == ".png"
-                ):
-                    resolved = asset.resolve()
-                    if resolved.parent == assets_dir.resolve():
-                        output.write(resolved, arcname=f"{assets_dir.name}/{asset.name}")
+            package = load_document_package(reports_dir / bundle["report"])
+            for component in package.components:
+                output.writestr(component.path, component.content)
+            manifest_content = (json.dumps(
+                package.manifest(),
+                ensure_ascii=False,
+                indent=2,
+            ) + "\n").encode("utf-8")
+            output.writestr(bundle["manifest"], manifest_content)
     archive.seek(0)
     return archive
 
@@ -710,6 +794,7 @@ def _execute_assessment(
     assessment_dir: Path,
     reports_dir: Path,
     timeout_s: int,
+    publications: dict[str, DocumentPublication] | None = None,
 ) -> None:
     run_results: list[dict] = []
     has_error = False
@@ -799,6 +884,20 @@ def _execute_assessment(
                     postprocess = postprocess_report_file(report_file, namespace_dir)
                     print(f"[api] Post-processed {report_file.name}: {postprocess['embedded']} PNG(s) embedded, removed scripts={postprocess['removed_scripts']}")
                 try:
+                    package = build_document_package(report_file)
+                    write_document_manifest(package)
+                    publication = (publications or {}).get(namespace_dir.name)
+                    if publication is not None:
+                        response = publish_document_package(
+                            package,
+                            publication,
+                            base_url=_configurations_base_url(),
+                        )
+                        logger.info(
+                            "Published document version namespace=%s version_id=%s",
+                            namespace_dir.name,
+                            response.get("id", "unknown"),
+                        )
                     _publish_llm_bundle(reports_dir, namespace_dir.name, staging_dir)
                 except Exception as exc:
                     logger.exception("Failed to publish LLM bundle namespace=%s", namespace_dir.name)
@@ -983,6 +1082,12 @@ class ApiHandler(BaseHTTPRequestHandler):
             reports_dir = _resolve_reports_dir()
             all_namespace_dirs = _list_namespace_dirs(assessment_dir)
             namespace_dirs = _select_namespace_dirs(all_namespace_dirs, namespace_names)
+            publications = _resolve_publications(request_payload, namespace_names)
+            if publications and not _configurations_base_url():
+                raise ValueError(
+                    "Publication requires KUBEOPTIX_CONFIGURATIONS_URL or "
+                    "SYSTEM_SETTINGS_URL."
+                )
         except ValueError as exc:
             self._write_json(
                 500,
@@ -1018,7 +1123,14 @@ class ApiHandler(BaseHTTPRequestHandler):
         )
         worker = threading.Thread(
             target=copy_context().run,
-            args=(_execute_assessment, namespace_dirs, assessment_dir, reports_dir, timeout_s),
+            args=(
+                _execute_assessment,
+                namespace_dirs,
+                assessment_dir,
+                reports_dir,
+                timeout_s,
+                publications,
+            ),
             daemon=True,
         )
         worker.start()

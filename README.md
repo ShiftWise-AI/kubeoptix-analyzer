@@ -38,6 +38,14 @@ The application has two entry points:
 
 Both entry points invoke the same report-generation pipeline. The API runs one namespace at a time in sequence and writes one Markdown report per namespace.
 
+## Production Producer Decision
+
+The Analyzer remains an active document producer. Its CLI and HTTP API are still
+maintained, released, and deployed by the Helm chart, and the production
+pipeline writes namespaced report, appendix, and asset bundles consumed by the
+platform. The document-versioning integration is therefore implemented rather
+than treated as a legacy-only migration.
+
 ## Key Features
 
 - Parses Kubernetes and OpenShift YAML manifests from collected artifacts.
@@ -441,6 +449,51 @@ For each validated namespace, completed reports use `llm-<namespace>.md`,
 name is preserved; for example, `prod` and `llm-prod` remain distinct.
 Namespace names must be DNS-label-safe lowercase names. Legacy `<namespace>.md`
 files remain readable and are not renamed or overwritten.
+
+Every completed bundle also contains `llm-<namespace>.manifest.json`. The
+manifest lists each report, appendix, and asset with its logical path, ordinal,
+MIME type, byte size, and SHA-256 checksum. Its component checksum is
+deterministic and is verified before a local bundle is published or added to the
+ZIP. Files created or modified after a manifest is written are not inferred as
+members of that version.
+
+Version publication is opt-in and uses the configurations API aggregate
+`POST /documents/{documentId}/versions` contract. Configure
+`KUBEOPTIX_CONFIGURATIONS_URL` or reuse `SYSTEM_SETTINGS_URL`, then submit one
+publication target per selected namespace:
+
+```json
+{
+  "namespaces": ["my-namespace"],
+  "publication": {
+    "documentId": "00000000-0000-4000-8000-000000000000",
+    "expectedCurrentVersionId": null,
+    "description": "KubeOptix assessment publication",
+    "metadata": {
+      "title": "My namespace assessment",
+      "description": "Assessment report",
+      "projectManager": "Project manager",
+      "customer": {"displayName": "Customer", "referenceIds": []},
+      "authors": [
+        {
+          "name": "KubeOptix Analyzer",
+          "position": "Service",
+          "email": "analyzer@example.test"
+        }
+      ],
+      "locale": "en-US",
+      "status": "published"
+    }
+  }
+}
+```
+
+For multiple namespaces, use a `publications` array and set `namespace` in
+each entry. Retries reuse the same payload-derived `Idempotency-Key`; conflicts
+from the configurations API stop the execution without publishing a partial
+local bundle. Historical ZIP/PDF retrieval must use the published `versionId`
+through configurations and never resolve components from the Analyzer report
+directory.
 
 ## Development & Testing
 
