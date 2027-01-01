@@ -24,8 +24,18 @@ jobs:
               pr.head.repo?.id === pr.base.repo.id;
             const base = pr.base.ref;
             const head = pr.head.ref;
+            const copilotBranch = head.startsWith('copilot/');
+            const source = copilotBranch
+              ? head.slice('copilot/'.length)
+              : head;
+            const featureOrFix = copilotBranch
+              ? /^(feature|fix)-\S+$/.test(source)
+              : /^(feature|fix)\/\S+$/.test(source);
+            const fix = copilotBranch
+              ? /^fix-\S+$/.test(source)
+              : /^fix\/\S+$/.test(source);
             const allowed = local && (
-              (base === 'develop' && /^(feature|fix)\/\S+$/.test(head)) ||
-              (base === 'main' && (head === 'develop' || /^fix\/\S+$/.test(head)))
+              (base === 'develop' && featureOrFix) ||
+              (base === 'main' && (source === 'develop' || fix))
             );
-            if (!allowed) core.setFailed('Invalid PR repository/source/target. Only local feature/* or fix/* -> develop; develop or fix/* -> main.');
+            if (!allowed) core.setFailed('Invalid PR repository/source/target. Only local feature/* or fix/* -> develop; develop or fix/* -> main (including Copilot-generated copilot/feature-* and copilot/fix-* branches).');
