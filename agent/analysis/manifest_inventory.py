@@ -24,7 +24,7 @@ def analyze_manifest_inventory(ns: NamespaceArtifacts) -> ManifestInventory:
     for path in ns.yaml_files:
         try:
             with path.open(encoding="utf-8", errors="replace") as stream:
-                docs = yaml.safe_load_all(stream)
+                docs = list(yaml.safe_load_all(stream))
                 for doc in docs:
                     if not isinstance(doc, dict):
                         continue

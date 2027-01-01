@@ -74,6 +74,30 @@ class MarkdownEmbedTests(unittest.TestCase):
             self.assertNotIn("./report_assets/", content)
             self.assertIn("data:image/png;base64,", content)
 
+    def test_postprocess_copies_llm_asset_by_referenced_filename(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            artifacts = root / "assessment" / "shiftwise-ai"
+            report_dir = root / "reports"
+            artifacts.mkdir(parents=True)
+            source_assets = artifacts / "report_assets"
+            source_assets.mkdir(parents=True)
+            (source_assets / "custom_composition.png").write_bytes(_MIN_PNG)
+            report_file = report_dir / "llm-shiftwise-ai.md"
+            report_dir.mkdir(parents=True)
+            report_file.write_text(
+                "## 4. Recursos\n\n"
+                "![Composição](./report_assets/custom_composition.png)\n",
+                encoding="utf-8",
+            )
+
+            postprocess_report_file(report_file, artifacts)
+            content = report_file.read_text(encoding="utf-8")
+            copied = report_dir / "llm-shiftwise-ai_assets" / "custom_composition.png"
+
+            self.assertTrue(copied.is_file())
+            self.assertIn("./llm-shiftwise-ai_assets/custom_composition.png", content)
+
 
 if __name__ == "__main__":
     unittest.main()

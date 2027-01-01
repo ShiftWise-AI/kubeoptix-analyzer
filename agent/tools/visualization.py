@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import json
 from pathlib import Path
 
 from agent.analysis.discovery import NamespaceArtifacts, discover_namespaces, list_apps
@@ -11,10 +12,16 @@ from agent.i18n import t
 from agent.tools.base import FunctionTool, object_schema
 from agent.visualization.pregenerate import (
     NamespaceVisualizations,
-    format_visualization_catalog,
+    format_visualization_metadata,
     generate_all_visualizations,
 )
 from agent.visualization.report_assets import ReportAssets
+from agent.visualization.specification import (
+    VisualizationSpecError,
+    validate_visualization_spec,
+    visualization_spec_schema,
+)
+from agent.visualization.spec_renderer import VisualizationRenderError
 
 
 def build_visualization_tools(
@@ -23,7 +30,7 @@ def build_visualization_tools(
     catalog: list[NamespaceVisualizations],
 ) -> list[FunctionTool]:
     def list_visualizations() -> str:
-        return format_visualization_catalog(catalog)
+        return format_visualization_metadata(catalog, assets)
 
     def render_composition_chart(
         viz_id: str,
@@ -99,19 +106,66 @@ def build_visualization_tools(
         return result
 
     def regenerate_visualizations() -> str:
-        nonlocal catalog
-        _, catalog = generate_all_visualizations(artifacts_dir)
+        nonlocal assets, catalog
+        assets, catalog = generate_all_visualizations(artifacts_dir)
         return (
             f"{t('tool.regenerated', count=len(catalog))}\n\n"
-            + format_visualization_catalog(catalog)
+            + format_visualization_metadata(catalog, assets)
+        )
+
+    def submit_visualization_spec(
+        spec: dict | None = None,
+        **kwargs,
+    ) -> str:
+        payload = spec if isinstance(spec, dict) else kwargs
+        try:
+            normalized = validate_visualization_spec(payload)
+        except VisualizationSpecError as exc:
+            return t("tool.visualization_spec_invalid", error=str(exc))
+        llm_sections: dict[str, list[str]] = {}
+        rendered_ids: list[str] = []
+        try:
+            for visualization in normalized["visualizations"]:
+                relpath, markdown = assets.render_visualization_spec(visualization)
+                section = str(visualization["section"])
+                title = str(visualization["title"])
+                if relpath:
+                    llm_sections.setdefault(section, []).append(
+                        f"### {title}\n\n{markdown}"
+                    )
+                    rendered_ids.append(str(visualization["id"]))
+                else:
+                    llm_sections.setdefault(section, []).append(
+                        f"### {title}\n\n{markdown}"
+                    )
+        except VisualizationRenderError as exc:
+            return t("tool.visualization_spec_invalid", error=str(exc))
+        if llm_sections:
+            catalog.append(NamespaceVisualizations(
+                namespace="llm",
+                topology_md="",
+                memory_chart_md="",
+                cpu_chart_md="",
+                errors_by_app_md="",
+                errors_by_category_md="",
+                llm_sections=llm_sections,
+            ))
+        return (
+            t("tool.visualization_spec_accepted")
+            + "\n"
+            + json.dumps({
+                "contract_version": normalized["contract_version"],
+                "rendered_ids": rendered_ids,
+                "visualizations": normalized["visualizations"],
+            }, ensure_ascii=False)
         )
 
     return [
         FunctionTool(
             name="list_visualizations",
             description=(
-                "Lista blocos Markdown com PNG embutido em base64 (data URI). "
-                "Copie o texto retornado verbatim para o relatório."
+                "Lista apenas metadados das figuras: ID, arquivo, tamanho, dimensões, "
+                "status e caminho relativo. As imagens são inseridas ao finalizar o relatório."
             ),
             parameters=object_schema({}),
             handler=list_visualizations,
@@ -145,7 +199,7 @@ def build_visualization_tools(
         FunctionTool(
             name="render_topology_diagram",
             description=(
-                "Gera diagrama de arquitetura PNG (KubeDiagrams ou matplotlib) "
+                "Gera diagrama de arquitetura PNG (drawsvg + resvg-py) "
                 "para um namespace e retorna o Markdown da imagem."
             ),
             parameters=object_schema(
@@ -186,10 +240,19 @@ def build_visualization_tools(
             handler=render_proposed_topology_diagram,
         ),
         FunctionTool(
+            name="submit_visualization_spec",
+            description=(
+                "Valida uma especificação estruturada de diagramas/gráficos "
+                "sem executar código ou renderizar imagens."
+            ),
+            parameters=visualization_spec_schema(),
+            handler=submit_visualization_spec,
+        ),
+        FunctionTool(
             name="regenerate_visualizations",
             description=(
                 "Regenera todos os gráficos e diagramas padrão dos namespaces "
-                "e retorna o catálogo Markdown atualizado."
+                "e retorna os metadados atualizados, sem conteúdo das imagens."
             ),
             parameters=object_schema({}),
             handler=regenerate_visualizations,

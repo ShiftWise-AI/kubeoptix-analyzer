@@ -23,6 +23,7 @@ from agent.analysis.worknodes import discover_worknodes
 from agent.i18n import severity_label, t
 from agent.visualization import ReportAssets
 from agent.visualization.markdown import embed_markdown_images, image_search_dirs
+from agent.report import ReportBuilder
 def resolve_report_path(
     artifacts_dir: Path,
     report_path: Path | None = None,
@@ -209,6 +210,42 @@ def run_local_assessment(
         content,
         search_dirs=image_search_dirs(artifacts_dir, out.parent),
     )
-    out.write_text(content, encoding="utf-8")
+    builder = ReportBuilder(artifacts_dir)
+    contract_bodies = {
+        "executive": "\n".join(exec_summary),
+        "scope": t("report.scope"),
+        "namespace_overview": "\n".join(body_parts),
+        "inventory": render_manifest_inventory_md(namespaces[0].name, analyze_manifest_inventory(namespaces[0])) if namespaces else "",
+        "resources": "\n".join(
+            render_resources_md(ns.name, analyze_resources(ns, worknodes=worknodes), assets=assets)
+            for ns in namespaces
+        ),
+        "observability": "\n".join(
+            render_observability_md(ns.name, analyze_observability(ns, list_apps(ns)), assets=assets)
+            for ns in namespaces
+        ),
+        "architecture": "\n".join(
+            render_topology_md(ns.name, analyze_topology(ns), ns=ns, assets=assets)
+            for ns in namespaces
+        ),
+        "findings": "\n".join(_render_findings_block(ns.name, analyze_findings(ns)) for ns in namespaces),
+        "action_plan": "\n".join(
+            render_action_plan_md(
+                ns.name,
+                analyze_findings(ns),
+                analyze_resources(ns, worknodes=worknodes),
+                analyze_observability(ns, list_apps(ns)),
+                analyze_configmaps(ns),
+            )
+            for ns in namespaces
+        ),
+        "security": "\n".join(render_configmaps_md(ns.name, analyze_configmaps(ns)) for ns in namespaces),
+        "operators": "\n".join(render_operators_md(ns.name, analyze_operators(ns)) for ns in namespaces),
+        "conclusion": render_references_md(),
+    }
+    for key in __import__("agent.report_sections", fromlist=["CONTRACT_SECTION_KEYS"]).CONTRACT_SECTION_KEYS:
+        title = f"{__import__('agent.report_sections', fromlist=['CONTRACT_SECTION_KEYS']).CONTRACT_SECTION_KEYS.index(key) + 1}. {t(f'prompt.section.{key}')}"
+        builder.add_section(title, contract_bodies.get(key, ""))
+    builder.write_bundle(out)
     print(f"[agent] Single report written to: {out}")
     return out

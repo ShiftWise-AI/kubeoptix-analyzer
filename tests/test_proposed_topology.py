@@ -49,7 +49,7 @@ class ProposedTopologyTests(unittest.TestCase):
                 patch.object(
                     assets,
                     "render_topology",
-                    return_value=("![diagram](data:image/png;base64,abc)", "matplotlib"),
+                    return_value=("![diagram](data:image/png;base64,abc)", "drawsvg"),
                 ) as render,
             ):
                 tool = next(

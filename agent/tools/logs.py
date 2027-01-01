@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from agent.i18n import t
 from agent.tools.base import FunctionTool, object_schema
 from agent.tools.filesystem import _safe_resolve
 
@@ -37,12 +38,15 @@ def build_log_tools(artifacts_dir: Path) -> list[FunctionTool]:
         regexes = [re.compile(p) for p in (patterns or DEFAULT_PATTERNS)]
         log_files: list[Path]
         if base.is_file():
+            if base.suffix.lower() in {".yaml", ".yml", ".json"}:
+                raise ValueError(t("tool.invalid_log_file"))
             log_files = [base]
         else:
             log_files = sorted(
                 p
                 for p in base.rglob("*")
                 if p.is_file()
+                and p.suffix.lower() not in {".yaml", ".yml", ".json"}
                 and (
                     "pod-logs" in p.parts
                     or p.suffix in {".log", ".txt"}

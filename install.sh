@@ -133,7 +133,7 @@ else
 fi
 
 echo "[INFO] Phase 2/2: Deploying StatefulSet and runtime objects after successful build..."
-helm "${HELM_ARGS[@]}" --set deploy.enabled=true
+helm "${HELM_ARGS[@]}" --set deploy.enabled=true --set image.useBuildOutput=true --set image.pullPolicy=Always
 
 STATEFULSET_NAME="$(oc get statefulset -n "$NS" -l app.kubernetes.io/instance="$RELEASE" -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"
 SERVICE_NAME="$(oc get service -n "$NS" -l app.kubernetes.io/instance="$RELEASE" -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"
@@ -143,7 +143,10 @@ if [[ -z "$STATEFULSET_NAME" || -z "$SERVICE_NAME" ]]; then
   exit 1
 fi
 
-echo "[INFO] Waiting for StatefulSet '$STATEFULSET_NAME' to become ready..."
+echo "[INFO] Restarting StatefulSet '$STATEFULSET_NAME' to pull the newly built image..."
+oc rollout restart "statefulset/$STATEFULSET_NAME" -n "$NS"
+
+echo "[INFO] Waiting for StatefulSet '$STATEFULSET_NAME' rollout to complete..."
 oc rollout status "statefulset/$STATEFULSET_NAME" -n "$NS" --timeout="$APP_READY_TIMEOUT"
 
 echo "[INFO] Checking application health through Service '$SERVICE_NAME'..."

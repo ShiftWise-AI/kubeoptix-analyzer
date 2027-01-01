@@ -61,6 +61,9 @@ class ObservabilityResult:
     apps_without_monitor: list[str] = field(default_factory=list)
     opportunities: list[Opportunity] = field(default_factory=list)
     sample_limit: int = 100
+    event_normal: Counter = field(default_factory=Counter)
+    event_warning: Counter = field(default_factory=Counter)
+    event_total: int = 0
 
 
 def analyze_observability(
@@ -68,6 +71,21 @@ def analyze_observability(
     apps: list[str],
 ) -> ObservabilityResult:
     result = ObservabilityResult()
+
+    for event_path in ns.events:
+        for doc in load_yaml_docs(event_path):
+            reason = str((doc.get("reason") or doc.get("metadata", {}).get("name") or "Unknown"))
+            count = doc.get("count")
+            try:
+                occurrences = int(count) if count is not None else 1
+            except (TypeError, ValueError):
+                occurrences = 1
+            type_name = str(doc.get("type") or "")
+            if type_name == "Warning":
+                result.event_warning[reason] += occurrences
+            elif type_name == "Normal":
+                result.event_normal[reason] += occurrences
+            result.event_total += occurrences
 
     for path in ns.service_monitors:
         for doc in load_yaml_docs(path):
