@@ -10,7 +10,7 @@ This repository is one component of the KubeOptix platform.
 
 ## Validation and releases
 
-Open same-repository `feature/*` or `fix/*` PRs to `develop`, then promote `develop` to `main`; `fix/*` may also target `main`. Both branches require `check-flow` and `ci-required`. PRs run Python tests, workflow lint, source scans, and a non-root validation image build and scan.
+Open same-repository `feature/*` or `fix/*` PRs to `develop`, then promote `develop` to `main`; `fix/*` may also target `main`. Copilot-generated `copilot/feature-*` and `copilot/fix-*` branch names are accepted under the same rules. Both branches require `check-flow` and `ci-required`. PRs run Python tests, workflow lint, source scans, and a non-root validation image build and scan.
 
 A valid merge to `main` reserves or resumes a patch release, tests the versioned source, builds and scans the release image, and publishes its immutable version and source tags to Quay. The redundant validation-image build is skipped on `main`; release-image checks remain mandatory.
 
