@@ -17,6 +17,19 @@ spec.loader.exec_module(pipeline)
 
 
 class PipelineTests(unittest.TestCase):
+    def test_operator_checkout_fetches_full_history_for_shared_branch_diff(self):
+        workflow_path = Path(__file__).resolve().parents[1] / ".github/workflows/ci-release.yml"
+        workflow = yaml.safe_load(workflow_path.read_text())
+        checkouts = [
+            step["with"]
+            for step in workflow["jobs"]["release"]["steps"]
+            if step.get("with", {}).get("repository") == pipeline.OPERATOR
+        ]
+        self.assertEqual(len(checkouts), 1)
+        self.assertEqual(checkouts[0]["ref"], "develop")
+        self.assertEqual(checkouts[0]["path"], "operator")
+        self.assertEqual(checkouts[0]["fetch-depth"], 0)
+
     def test_operator_update_uses_shared_updater_and_propagates_failures(self):
         root = Path("operator").resolve()
         digest = "sha256:" + "a" * 64
